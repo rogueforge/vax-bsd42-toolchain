@@ -64,10 +64,11 @@ top:
 			put = cnt;
 		bp->b_nleft -= put;
 		to = bp->b_ptr;
-#ifdef lint
-		*to = *to;
-#endif lint
+#ifdef vax
 		asm("movc3 r8,(r11),(r7)");
+#else
+		memcpy(to, p, put);
+#endif
 		bp->b_ptr += put;
 		p += put;
 		cnt -= put;

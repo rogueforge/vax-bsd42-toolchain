@@ -44,15 +44,22 @@ Bignum floatconvert(number, convto)
 	bp = &number.num_uint[0];
 #ifdef lint
 	*bp = *bp;
-#endif lint
-
+#endif
 	switch(CONV(number.num_tag, convto)){
 
+#ifdef vax
 	case CONV(TYPF, TYPD):	asm("cvtfd (r11), (r11)"); break;
+#else
+	case CONV(TYPF, TYPD):	bp[1] = 0; break;
+#endif
 	case CONV(TYPF, TYPG):	mixs++; break;
 	case CONV(TYPF, TYPH):	mixs++; break;
 
+#ifdef vax
 	case CONV(TYPD, TYPF):	asm("cvtdf (r11), (r11)"); break;
+#else
+	case CONV(TYPD, TYPF):	bp[1] = 0; break;
+#endif
 	case CONV(TYPD, TYPG):	mixs++; break;
 	case CONV(TYPD, TYPH):	mixs++; break;
 
