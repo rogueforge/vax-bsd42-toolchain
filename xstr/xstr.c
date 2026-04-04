@@ -16,7 +16,11 @@ static char *sccsid = "@(#)xstr.c	4.3 (Berkeley) 6/27/82";
 char	*calloc();
 off_t	tellpt;
 off_t	hashit();
+#ifdef vax
 char	*mktemp();
+#else
+int	mkstemp();
+#endif
 int	onintr();
 char	*savestr();
 char	*strcat();
@@ -63,7 +67,15 @@ main(argc, argv)
 	if (cflg || argc == 0 && !readstd)
 		inithash();
 	else
+#ifdef vax
 		strings = mktemp(savestr("/tmp/xstrXXXXXX"));
+#else
+		{ int tfd;
+		  strings = savestr("/tmp/xstrXXXXXX");
+		  tfd = mkstemp(strings);
+		  if (tfd >= 0) close(tfd);
+		}
+#endif
 	while (readstd || argc > 0) {
 		if (freopen("x.c", "w", stdout) == NULL)
 			perror("x.c"), exit(1);
@@ -216,7 +228,7 @@ inithash()
 		return;
 	for (;;) {
 		mesgpt = tellpt;
-		if (fgetNUL(buf, sizeof buf, mesgread) == NULL)
+		if (fgetNUL(buf, sizeof buf, mesgread) == 0)
 			break;
 		ignore(hashit(buf, 0));
 	}
@@ -234,7 +246,7 @@ fgetNUL(obuf, rmdr, file)
 	while (--rmdr > 0 && (c = xgetc(file)) != 0 && c != EOF)
 		*buf++ = c;
 	*buf++ = 0;
-	return ((feof(file) || ferror(file)) ? NULL : 1);
+	return ((feof(file) || ferror(file)) ? 0 : 1);
 }
 
 xgetc(file)

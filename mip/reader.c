@@ -405,7 +405,7 @@ char *cnames[] = {
 # else
 	"STARNM",
 # endif
-# ifdef WCARD2"
+# ifdef WCARD2
 	"WCARD2",
 # else
 	"STARREG",

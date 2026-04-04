@@ -201,7 +201,7 @@ buildtokensets()
  *	themselves, and so that we may use the macros shift and shift over
  */
 
-extern	int	yylval;		/*the value of the lexical value*/
+extern	long	yylval;		/*the value of the lexical value*/
 extern	struct	exp	*xp;	/*the next free expression slot*/
 
 static	inttoktype	val;
@@ -300,7 +300,7 @@ struct exp *factor()
 
 struct exp *yukkyexpr(val, np)
 	int	val;
-	reg	np;
+	reg	long np;
 {
 	reg	struct exp *locxp;
 	extern	int	exprisname;	/*last factor is a name*/
@@ -325,7 +325,7 @@ struct exp *yukkyexpr(val, np)
 			genref[yylval] = 1;
 		}
 		(void)sprintf(yytext, "L%d\001%d", yylval, lgensym[yylval] + off);
-		yylval = np = (int)*lookup(passno == 1);
+		yylval = np = (long)*lookup(passno == 1);
 		lastnam = (struct symtab *)np;
 		/* FALLTHROUGH */
 	case NAME:
@@ -349,7 +349,7 @@ struct exp *yukkyexpr(val, np)
 	case INST0:
 	case REG:
 		locxp->e_xtype = XABS;
-		locxp->e_xvalue = ( (int)np) & 0xFF;
+		locxp->e_xvalue = ( (long)np) & 0xFF;
 		locxp->e_xloc = 0;
 		locxp->e_xname = NULL;
 		break;
@@ -490,7 +490,7 @@ char *tok_to_name(token)
 	if (!fixed){
 		for (i = FIRSTTOKEN; i <= LASTTOKEN; i++)
 			tok_name[i] = &NA;
-		for (i = 0; i <= sizeof(tok_desc)/sizeof(struct Tok_Desc); i++){
+		for (i = 0; i < sizeof(tok_desc)/sizeof(struct Tok_Desc); i++){
 			tok_name[tok_desc[i].tok_which] = &tok_desc[i];
 		}
 		fixed = 1;

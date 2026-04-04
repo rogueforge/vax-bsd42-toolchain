@@ -87,7 +87,7 @@ bmove() {
 			cp1=regs[RT1]+1; while (*cp2++= *cp1++); --cp2;
 			cp1="(fp),"; while (*cp2++= *cp1++); --cp2;
 			cp1=regs[RT3]; while (*cp2++= *cp1++);
-			p->code=copy(buf); p->combop=T(MOVA,LONG); p->pop=0;
+			p->code=copy(buf,(char *)0); p->combop=T(MOVA,LONG); p->pop=0;
 		} else if (*cp1++=='-' && 0<=(r=getnum(cp1))) {
 			p->op=ADD; p->pop=0; *--cp1='$'; p->code=cp1;
 		} goto std;
@@ -118,7 +118,7 @@ bmove() {
 					*cp2++ = ']'; *cp2++ = ',';
 					cp1 = regs[RT2];
 					while (*cp2++ = *cp1++) ;
-					p->code = copy(buf);
+					p->code = copy(buf,(char *)0);
 				}
 			}
 		}
@@ -824,7 +824,7 @@ bicopt(p) register struct node *p; {
 				sprintf(line,"$%d,$%d,%s,%s",pos,siz,src,lastrand);
 			}
 			p->pop=0;
-			p->code = copy(line); nfield++; return(p);
+			p->code = copy(line,(char *)0); nfield++; return(p);
 		}/* end EXTZV possibility */
 	}/* end low order bits */
 /* unfortunately, INSV clears the condition codes, thus cannot be used */
@@ -832,7 +832,7 @@ bicopt(p) register struct node *p; {
 /*		if (p->subop==(LONG | (OP2<<4)) && 6<=(pos+siz)) {
 /*			p->combop = INSV;
 /*			sprintf(line,"$0,$%d,$%d,%s",pos,siz,lastrand);
-/*			p->code = copy(line); nfield++; return(p);
+/*			p->code = copy(line,(char *)0); nfield++; return(p);
 /*		}
 /*	}
 */
@@ -986,7 +986,7 @@ clearuse() {
 }
 
 clearreg() {
-	register short **i;
+	register char **i;
 	for (i=regs+NREG; i>regs;) **--i=0;
 	conloc[0] = 0; ccloc[0] = 0;
 }
@@ -1104,7 +1104,7 @@ check()
 	lp = &first;
 	for (p=first.forw; p!=0; p = p->forw) {
 		if (p->back != lp)
-			abort(-1);
+			abort();
 		lp = p;
 	}
 }
@@ -1136,7 +1136,7 @@ newcode(p) struct node *p; {
 	preg=regs+RT1; p2=line;
 	while (*(p1= *preg++)) {while (*p2++= *p1++); *(p2-1)=',';}
 	*--p2=0;
-	p->code=copy(line);
+	p->code=copy(line,(char *)0);
 }
 
 repladdr(p)

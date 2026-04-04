@@ -58,7 +58,7 @@ char * lxgcp;
 
 extern int proflg;
 extern int gdebug;
-int oldway;		/* allocate storage so lint will compile as well */
+extern int oldway;	/* defined in stab.c */
 #ifndef LINT
 extern int lastloc;
 #endif
@@ -146,7 +146,7 @@ mainp1( argc, argv ) int argc; char *argv[]; {  /* control multiple files */
 
 	/* dimension table initialization */
 
-	dimtab[NULL] = 0;
+	dimtab[0] = 0;
 	dimtab[CHAR] = SZCHAR;
 	dimtab[INT] = SZINT;
 	dimtab[FLOAT] = SZFLOAT;
