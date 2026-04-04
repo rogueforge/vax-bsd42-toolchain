@@ -4,7 +4,7 @@ static	char *sccsid = "@(#)size.c	4.3 (Berkeley) 7/2/81";
  */
 
 #include	<stdio.h>
-#include 	<a.out.h>
+#include 	"a.out.h"
 
 int	header;
 

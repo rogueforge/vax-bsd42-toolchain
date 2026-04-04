@@ -6,9 +6,11 @@ static	char sccsid[] = "@(#)ranlib.c 4.6 5/22/83";
  */
 #include <sys/types.h>
 #include <ar.h>
-#include <ranlib.h>
-#include <a.out.h>
+#include "ranlib.h"
+#include "a.out.h"
 #include <stdio.h>
+#include <string.h>
+#include <unistd.h>
 
 struct	ar_hdr	archdr;
 #define	OARMAG 0177545
@@ -29,10 +31,33 @@ int	new;
 char	tempnm[] = "__.SYMDEF";
 char	firstname[17];
 
+static char arpath[1024];
+
+findarcmd(av0)
+	char *av0;
+{
+	int n = readlink("/proc/self/exe", arpath, sizeof arpath - 1);
+	if (n > 0) {
+		char *sl, *dash;
+		arpath[n] = '\0';
+		/* sl points past the last '/' */
+		for (sl = arpath+n; sl > arpath && sl[-1] != '/'; sl--);
+		/* find last '-' in the basename to get the prefix */
+		for (dash=0, av0=sl; *av0; av0++)
+			if (*av0=='-') dash=av0;
+		if (dash)
+			strcpy(dash+1, "ar");
+		else
+			strcpy(sl, "ar");
+	} else
+		strcpy(arpath, "ar");
+}
+
 main(argc, argv)
 char **argv;
 {
 	char cmdbuf[BUFSIZ];
+	findarcmd(argv[0]);
 	/* magbuf must be an int array so it is aligned on an int-ish
 	   boundary, so that we may access its first word as an int! */
 	int magbuf[(SARMAG+sizeof(int))/sizeof(int)];
@@ -63,6 +88,7 @@ char **argv;
 		do {
 			long o;
 			register n;
+			struct nlist_disk dsym;
 			struct nlist sym;
 
 			fread((char *)&exp, 1, sizeof(struct exec), fi);
@@ -90,10 +116,13 @@ char **argv;
 				exit(1);
 			}
 			fread(strtab+sizeof(ssiz), ssiz - sizeof(ssiz), 1, fi);
-			fseek(fi, -(exp.a_syms+ssiz), 1);
-			n = exp.a_syms / sizeof(struct nlist);
+			fseek(fi, -((long)exp.a_syms+ssiz), 1);
+			n = exp.a_syms / DISK_NLIST_SIZE;
 			while (--n >= 0) {
-				fread((char *)&sym, 1, sizeof(sym), fi);
+				fread((char *)&dsym, 1, DISK_NLIST_SIZE, fi);
+				sym.n_un.n_strx = dsym.nd_strx;
+				sym.n_type = dsym.nd_type;
+				sym.n_value = dsym.nd_value;
 				if (sym.n_un.n_strx == 0)
 					continue;
 				sym.n_un.n_name = strtab + sym.n_un.n_strx;
@@ -119,17 +148,23 @@ char **argv;
 			fprintf(stderr, "can't create temporary\n");
 			exit(1);
 		}
-		tnum *= sizeof (struct ranlib);
-		fwrite(&tnum, 1, sizeof (tnum), fo);
-		tnum /= sizeof (struct ranlib);
-		fwrite((char *)tab, tnum, sizeof(struct ranlib), fo);
+		{ int tabsz = tnum * RANLIB_DISK_SIZE;
+		  int i;
+		  fwrite(&tabsz, 1, sizeof (tabsz), fo);
+		  for (i = 0; i < tnum; i++) {
+			int32_t rbuf[2];
+			rbuf[0] = tab[i].ran_un.ran_strx;
+			rbuf[1] = tab[i].ran_off;
+			fwrite(rbuf, RANLIB_DISK_SIZE, 1, fo);
+		  }
+		}
 		fwrite(&tssiz, 1, sizeof (tssiz), fo);
 		fwrite(tstrtab, tssiz, 1, fo);
 		fclose(fo);
 		if(new)
-			sprintf(cmdbuf, "ar rlb %s %s %s\n", firstname, *argv, tempnm);
+			sprintf(cmdbuf, "%s rlb %s %s %s\n", arpath, firstname, *argv, tempnm);
 		else
-			sprintf(cmdbuf, "ar rl %s %s\n", *argv, tempnm);
+			sprintf(cmdbuf, "%s rl %s %s\n", arpath, *argv, tempnm);
 		if(system(cmdbuf))
 			fprintf(stderr, "ranlib: ``%s'' failed\n", cmdbuf);
 		else
@@ -187,7 +222,7 @@ fixsize()
 
 	if (tssiz&1)
 		tssiz++;
-	offdelta = sizeof(archdr) + sizeof (tnum) + tnum * sizeof(struct ranlib) +
+	offdelta = sizeof(archdr) + sizeof (tnum) + tnum * RANLIB_DISK_SIZE +
 	    sizeof (tssiz) + tssiz;
 	off = SARMAG;
 	nextel(fi);

@@ -176,7 +176,11 @@ char *Calloc(number, size)
 	register	char *newstuff;
 	char	*sbrk();
 	newstuff = sbrk(number*size);
+#ifdef vax
 	if ((int)newstuff == -1){
+#else
+	if (newstuff == (char *)-1 || newstuff == 0){
+#endif
 		yyerror("Ran out of Memory");
 		delexit();
 	}
@@ -186,13 +190,19 @@ char *Calloc(number, size)
 char *ClearCalloc(number, size)
 	int	number, size;
 {
+#ifdef vax
 	register	char	*newstuff;		/* r11 */
 	register	int	length = number * size;	/* r10 */
-#ifdef lint
-	length = length;
-#endif length
+#else
+	char	*newstuff;
+	int	length = number * size;
+#endif
 	newstuff = Calloc(number, size);
+#ifdef vax
 	asm("movc5 $0, (r0), $0, r10, (r11)");
+#else
+	memset(newstuff, 0, length);
+#endif
 	return(newstuff);
 }
 
@@ -637,7 +647,11 @@ u_long Closeoutrel(relfil, relocfile)
 #define NOUTSYMS (nsyms - njxxx - nforgotten - (savelabels ? 0 : nlabels))
 int sizesymtab()
 {
+#ifdef vax
 	return (sizeof (struct nlist) * NOUTSYMS);
+#else
+	return (DISK_NLIST_SIZE * NOUTSYMS);
+#endif
 }
 /*
  *	Write out n symbols to file f, beginning at p
@@ -684,7 +698,18 @@ int symwrite(symfile)
 			sp->s_type = (sp->s_type & (~XFORW));
 		if (readonlydata && (sp->s_type&~N_EXT) == N_DATA)
 			sp->s_type = N_TEXT | (sp->s_type & N_EXT);
+#ifdef vax
 		bwrite((char *)&sp->s_nm, sizeof (struct nlist), symfile);
+#else
+		{	struct nlist_disk nd;
+			nd.nd_strx = sp->s_nm.n_un.n_strx;
+			nd.nd_type = sp->s_nm.n_type;
+			nd.nd_other = sp->s_nm.n_other;
+			nd.nd_desc = sp->s_nm.n_desc;
+			nd.nd_value = sp->s_nm.n_value;
+			bwrite((char *)&nd, DISK_NLIST_SIZE, symfile);
+		}
+#endif
 		sp->s_name = name;		/* restore pointer */
 	}
 	if (symsout != symsdesired)

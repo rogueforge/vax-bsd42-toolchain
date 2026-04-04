@@ -5,8 +5,9 @@
 #define	reg	register
 
 #include <sys/types.h>
-#include <a.out.h>
-#include <stab.h>
+#include <string.h>
+#include "a.out.h"
+#include "stab.h"
 
 #define readonly
 #define	NINST		300
@@ -261,7 +262,11 @@ struct Opcode{
 	u_char	Op_popcode;
 };
 
+#ifdef vax
 #define	BADPOINT	0xAAAAAAAA
+#else
+#define	BADPOINT	((unsigned long)0xAAAAAAAAAAAAAAAAULL)
+#endif
 /*
  *	See if a structured opcode is bad
  */
@@ -278,7 +283,11 @@ struct	Instab{
 	char	I_args[6];
 	u_char	I_s_tag;
 	u_char	I_eopcode;
+#ifdef vax
 	char	I_pad[2];		/* round to 20 bytes */
+#else
+	char	I_pad[sizeof(struct instab) - sizeof(char *) - 10];
+#endif
 };
 /*
  *	Redefinitions of fields in the struct nlist for instructions so that

@@ -1651,7 +1651,11 @@ char *acp;
 		if(cp[2] == '\0')
 			cp = "-la";
 		/* resolve library dir relative to ld binary via /proc/self/exe */
+#ifdef vax
 		strcpy(libdir, "/usr/lib");
+#else
+		libdir[0] = '\0';
+#endif
 		{ static char selfpath[1024];
 		  int n = readlink("/proc/self/exe", selfpath, sizeof selfpath - 1);
 		  if (n > 0) {

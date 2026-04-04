@@ -8,13 +8,14 @@ static	char sccsid[] = "@(#)nm.c 4.4 7/1/83";
 #include <ar.h>
 #include <stdio.h>
 #include <ctype.h>
-#include <a.out.h>
-#include <stab.h>
+#include "a.out.h"
+#include "stab.h"
 #include <sys/stat.h>
 
 #define	SELECT	archive ? archdr.ar_name : *xargv
+#define	SYMNAME(s)	((s).nd_strx ? strp + (s).nd_strx : "")
 
-int	aflg, gflg, nflg, oflg, pflg, uflg; 
+int	aflg, gflg, nflg, oflg, pflg, uflg;
 int	rflg = 1;
 char	**xargv;
 int	archive;
@@ -31,7 +32,7 @@ char	*malloc();
 char	*realloc();
 char	*strp;
 char	*stab();
-off_t	strsiz;
+int32_t	strsiz;
 int	compare();
 int	narg;
 int	errs;
@@ -116,8 +117,8 @@ namelist()
 	do {
 		off_t o;
 		register i, n, c;
-		struct nlist *symp = NULL;
-		struct nlist sym;
+		struct nlist_disk *symp = NULL;
+		struct nlist_disk sym;
 		struct stat stb;
 
 		fread((char *)&mag_un.mag_exp, 1, sizeof(struct exec), fi);
@@ -127,12 +128,12 @@ namelist()
 			fstat(fileno(fi), &stb);
 		o = N_SYMOFF(mag_un.mag_exp) - sizeof (struct exec);
 		fseek(fi, o, 1);
-		n = mag_un.mag_exp.a_syms / sizeof(struct nlist);
+		n = mag_un.mag_exp.a_syms / sizeof(struct nlist_disk);
 		if (n == 0) {
 			error(0, "no name list");
 			continue;
 		}
-		if (N_STROFF(mag_un.mag_exp) + sizeof (off_t) >
+		if (N_STROFF(mag_un.mag_exp) + sizeof (int32_t) >
 		    (archive ? off : stb.st_size))
 			error(1, "old format .o (no string table) or truncated file");
 		i = 0;
@@ -140,22 +141,22 @@ namelist()
 			free(strp), strp = 0;
 		while (--n >= 0) {
 			fread((char *)&sym, 1, sizeof(sym), fi);
-			if (gflg && (sym.n_type&N_EXT)==0)
+			if (gflg && (sym.nd_type&N_EXT)==0)
 				continue;
-			if ((sym.n_type&N_STAB) && (!aflg||gflg||uflg))
+			if ((sym.nd_type&N_STAB) && (!aflg||gflg||uflg))
 				continue;
 			if (symp==NULL)
-				symp = (struct nlist *)
-				    malloc(sizeof(struct nlist));
+				symp = (struct nlist_disk *)
+				    malloc(sizeof(struct nlist_disk));
 			else
-				symp = (struct nlist *)
+				symp = (struct nlist_disk *)
 				    realloc(symp,
-					(i+1)*sizeof(struct nlist));
+					(i+1)*sizeof(struct nlist_disk));
 			if (symp == NULL)
 				error(1, "out of memory");
 			symp[i++] = sym;
 		}
-		if (archive && ftell(fi)+sizeof(off_t) >= off) {
+		if (archive && ftell(fi)+sizeof(int32_t) >= off) {
 			error(0, "no string table (old format .o?)");
 			continue;
 		}
@@ -168,14 +169,8 @@ namelist()
 			error(1, "ran out of memory");
 		if (fread(strp+sizeof(strsiz),strsiz-sizeof(strsiz),1,fi) != 1)
 			error(1, "error reading string table");
-		for (j = 0; j < i; j++)
-			if (symp[j].n_un.n_strx)
-				symp[j].n_un.n_name =
-				    symp[j].n_un.n_strx + strp;
-			else
-				symp[j].n_un.n_name = "";
 		if (pflg==0)
-			qsort(symp, i, sizeof(struct nlist), compare);
+			qsort(symp, i, sizeof(struct nlist_disk), compare);
 		if ((archive || narg>1) && oflg==0)
 			printf("\n%s:\n", SELECT);
 		psyms(symp, i);
@@ -189,13 +184,13 @@ out:
 }
 
 psyms(symp, nsyms)
-	register struct nlist *symp;
+	register struct nlist_disk *symp;
 	int nsyms;
 {
 	register int n, c;
 
 	for (n=0; n<nsyms; n++) {
-		c = symp[n].n_type;
+		c = symp[n].nd_type;
 		if (c & N_STAB) {
 			if (oflg) {
 				if (archive)
@@ -203,17 +198,17 @@ psyms(symp, nsyms)
 				printf("%s:", SELECT);
 			}
 			printf("%08x - %02x %04x %5.5s %s\n",
-			    symp[n].n_value,
-			    symp[n].n_other & 0xff, symp[n].n_desc & 0xffff,
-			    stab(symp[n].n_type & 0xff),
-			    symp[n].n_un.n_name);
+			    symp[n].nd_value,
+			    symp[n].nd_other & 0xff, symp[n].nd_desc & 0xffff,
+			    stab(symp[n].nd_type & 0xff),
+			    SYMNAME(symp[n]));
 			continue;
 		}
 		switch (c&N_TYPE) {
 
 		case N_UNDF:
 			c = 'u';
-			if (symp[n].n_value)
+			if (symp[n].nd_value)
 				c = 'c';
 			break;
 		case N_ABS:
@@ -239,32 +234,32 @@ psyms(symp, nsyms)
 				printf("%s:", *xargv);
 			printf("%s:", SELECT);
 		}
-		if (symp[n].n_type&N_EXT)
+		if (symp[n].nd_type&N_EXT)
 			c = toupper(c);
 		if (!uflg) {
 			if (c=='u' || c=='U')
 				printf("        ");
 			else
-				printf(N_FORMAT, symp[n].n_value);
+				printf(N_FORMAT, symp[n].nd_value);
 			printf(" %c ", c);
 		}
-		printf("%s\n", symp[n].n_un.n_name);
+		printf("%s\n", SYMNAME(symp[n]));
 l1:		;
 	}
 }
 
 compare(p1, p2)
-struct nlist *p1, *p2;
+struct nlist_disk *p1, *p2;
 {
 	register i;
 
 	if (nflg) {
-		if (p1->n_value > p2->n_value)
+		if (p1->nd_value > p2->nd_value)
 			return(rflg);
-		if (p1->n_value < p2->n_value)
+		if (p1->nd_value < p2->nd_value)
 			return(-rflg);
 	}
-	return (rflg * strcmp(p1->n_un.n_name, p2->n_un.n_name));
+	return (rflg * strcmp(SYMNAME(*p1), SYMNAME(*p2)));
 }
 
 nextel(af)
