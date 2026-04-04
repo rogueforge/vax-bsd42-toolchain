@@ -118,11 +118,19 @@
 struct optab {
 	char	opstring[7];
 	short	opcode;
-} optab[];
+};
+extern struct optab optab[];
 
 struct node {
+#ifdef __GNUC__
+	union {
+		struct { char op; char subop; };
+		short	combop;
+	};
+#else
 	char	op;
 	char	subop;
+#endif
 	short	refc;
 	struct	node	*forw;
 	struct	node	*back;
@@ -133,9 +141,11 @@ struct node {
 	short	seq;
 };
 
+#ifndef __GNUC__
 struct {
 	short	combop;
 };
+#endif
 
 char	line[512];
 struct	node	first;
@@ -159,12 +169,12 @@ int nbj;
 int nfield;
 
 int	nchange;
-int	isn;
+long	isn;
 int	debug;
 char	*lasta;
 char	*lastr;
 char	*firstr;
-char	revbr[];
+extern char	revbr[];
 #define	NREG	12
 char	*regs[NREG+5]; /* 0-11, 4 for operands, 1 for running off end */
 char	conloc[C2_ASIZE];
@@ -177,8 +187,11 @@ char	ccloc[C2_ASIZE];
 #define RT4 15
 #define	LABHS	127
 
+#ifndef __GNUC__
 struct { char lbyte; };
+#endif
 
+struct node *alloc();
 char *copy();
 long getnum();
 struct node *codemove();

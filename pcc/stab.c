@@ -37,6 +37,27 @@ extern int ddebug;
 extern int gdebug;
 extern char *malloc();
 
+/* Forward declarations of private functions */
+static old_fixarg();
+static old_outstab();
+static old_pstab();
+#ifdef STABDOT
+static old_pstabdot();
+#endif
+static old_poffs();
+static old_psline();
+static old_plcstab();
+static old_prcstab();
+static old_pfstab();
+static gentype();
+static geninfo();
+static genstruct();
+static inittypes();
+static maketype();
+static int entertype();
+static reentertype();
+static Boolean zero_length_array();
+
 int stabLCSYM;
 
 /*
