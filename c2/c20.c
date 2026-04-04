@@ -8,13 +8,14 @@ static	char sccsid[] = "@(#)c20.c	4.6 (Berkeley) 8/11/83";
 
 #include "c2.h"
 #include <stdio.h>
+#include <stdlib.h>
 #include <ctype.h>
 
 char _sibuf[BUFSIZ], _sobuf[BUFSIZ];
 int ioflag;
 long	isn	= 2000000;
 struct optab *oplook();
-struct optab *getline();
+struct optab *c2_getline();
 long lgensym[10] =
   {100000L,200000L,300000L,400000L,500000L,600000L,700000L,800000L,900000L,1000000L};
 
@@ -25,17 +26,14 @@ alloc(an)
 	register char *p;
 
 	n = an;
-	n+=sizeof(char *)-1;
+	if (n < sizeof(struct node)) n = sizeof(struct node);
+	n += sizeof(char *)-1;
 	n &= ~(sizeof(char *)-1);
-	if (lasta+n >= lastr) {
-		if (sbrk(2000) == -1) {
-			fprintf(stderr, "Optimizer: out of space\n");
-			exit(1);
-		}
-		lastr += 2000;
+	p = (char *)malloc(n);
+	if (p == 0) {
+		fprintf(stderr, "Optimizer: out of space\n");
+		exit(1);
 	}
-	p = lasta;
-	lasta += n;
 	return(p);
 }
 
@@ -63,9 +61,8 @@ char **argv;
 		setbuf(stdout,_sobuf);
 		argc--; argv++;
 	}
-	lasta = lastr = sbrk(2);
 	opsetup();
-	lasta = firstr = lastr = alloc(0);
+	lasta = firstr = alloc(0);
 	maxiter = 0;
 	do {
 		isend = input();
@@ -121,7 +118,7 @@ input()
 	lastp = &first;
 	for (;;) {
 	  top:
-		op = getline();
+		op = c2_getline();
 		if (debug && op==0) fprintf(stderr,"? %s\n",line);
 		switch (op->opcode&0377) {
 	
@@ -135,7 +132,7 @@ input()
 			} else {
 				p->combop = DLABEL;
 				p->labno = 0;
-				p->code = copy(line);
+				p->code = copy(line,(char *)0);
 			}
 			break;
 	
@@ -158,7 +155,7 @@ input()
 				  (*cp1!='L' || 0==(p->labno=getnum(cp1+1))))
 					p->labno = 0;
 				else *--cp1=0;
-				p->code = copy(curlp);
+				p->code = copy(curlp,(char *)0);
 			}
 			if (isn<=p->labno) isn=1+p->labno;
 			break;
@@ -169,9 +166,9 @@ input()
 			if (cp1[-1]=='L' || isdigit(cp1[-1])) {
 				while (*cp1++!=','); *--cp1=0;
 				if (0!=(p->labno=locuse(curlp)) ||
-					0!=(p->labno=getnum(curlp+1))) p->code=copy(cp1+1);
-				else {*cp1=','; p->code=copy(curlp);}
-			} else {p->code=copy(--cp1); p->labno=0;}
+					0!=(p->labno=getnum(curlp+1))) p->code=copy(cp1+1,(char *)0);
+				else {*cp1=','; p->code=copy(curlp,(char *)0);}
+			} else {p->code=copy(--cp1,(char *)0); p->labno=0;}
 			break;
 
 		case SET:
@@ -184,7 +181,7 @@ input()
 			for (;;) {
 				printf("%s%c",line,(op->opcode==LABEL ? ':' : '\n'));
 				if (op->opcode==TEXT) goto top;
-				if (END==(op=getline())->opcode) {/* dangling .data is bad for you */
+				if (END==(op=c2_getline())->opcode) {/* dangling .data is bad for you */
 					printf(".text\n");
 					break;
 				}
@@ -195,7 +192,7 @@ input()
 			p = alloc(sizeof first);
 			p->combop = op->opcode;
 			p->labno = 0;
-			p->code = copy(curlp);
+			p->code = copy(curlp,(char *)0);
 			break;
 
 		}
@@ -208,9 +205,9 @@ input()
 		if (p->op==CASE) {
 			char *lp; int ncase;
 			lp=curlp; while (*lp++); while (*--lp!='$'); ncase=getnum(lp+1);
-			if (LABEL!=(getline())->opcode) abort(-2);
+			if (LABEL!=(c2_getline())->opcode) abort();
 			do {
-				if (WGEN!=(getline())->opcode) abort(-3);
+				if (WGEN!=(c2_getline())->opcode) abort();
 				p = alloc(sizeof first); p->combop = JSW; p->code = 0;
 				lp=curlp; while(*lp++!='-'); *--lp=0; p->labno=getnum(curlp+1);
 				if (isn<=p->labno) isn=1+p->labno;
@@ -226,7 +223,7 @@ input()
 }
 
 struct optab *
-getline()
+c2_getline()
 {
 	register char *lp;
 	register c;
@@ -337,15 +334,14 @@ output()
 }
 
 char *
-copy(ap)
+copy(ap, ap2)
 char *ap;
+char *ap2;
 {
 	register char *p, *np;
 	char *onp;
 	register n;
-	int na;
 
-	na = nargs();
 	p = ap;
 	n = 0;
 	if (*p==0)
@@ -353,16 +349,16 @@ char *ap;
 	do
 		n++;
 	while (*p++);
-	if (na>1) {
-		p = (&ap)[1];
+	if (ap2) {
+		p = ap2;
 		while (*p++)
 			n++;
 	}
 	onp = np = alloc(n);
 	p = ap;
 	while (*np++ = *p++);
-	if (na>1) {
-		p = (&ap)[1];
+	if (ap2) {
+		p = ap2;
 		np--;
 		while (*np++ = *p++);
 	}
@@ -437,10 +433,10 @@ refcount()
 					break;
 			}
 			if (lp) {
-				hp = nonlab(lp)->back;
-				if (hp!=lp) {
-					p->labno = hp->labno;
-					lp = hp;
+				struct node *hp2 = nonlab(lp)->back;
+				if (hp2!=lp) {
+					p->labno = hp2->labno;
+					lp = hp2;
 				}
 				p->ref = lp;
 				lp->refc++;

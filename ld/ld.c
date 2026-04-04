@@ -9,10 +9,15 @@ static	char sccsid[] = "@(#)ld.c 4.9 7/1/83";
 #include <sys/types.h>
 #include <signal.h>
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <errno.h>
+#include <unistd.h>
 #include <ctype.h>
 #include <ar.h>
-#include <a.out.h>
-#include <ranlib.h>
+#include "a.out.h"
+#include "ranlib.h"
+#include "stab.h"
 #include <sys/stat.h>
 
 /*
@@ -302,7 +307,7 @@ struct	biobuf *tout, *dout, *trout, *drout, *sout, *strout;
  * eventually stuff the size of the string table at the
  * beginning of the string table (i.e. offset itself!).
  */
-off_t	offset = sizeof (off_t);
+off_t	offset = DISK_OFF_SIZE;
 
 int	ofilfnd;		/* -o given; otherwise move l.out to a.out */
 char	*ofilename = "l.out";
@@ -520,7 +525,7 @@ delexit()
 	 * appropriately filled with zeros.
 	 */
 	fstat(biofd, &stbuf);
-	size = round(stbuf.st_size, BLKSIZE);
+	size = roundup(stbuf.st_size, BLKSIZE);
 	if (!rflag && size > stbuf.st_size) {
 		lseek(biofd, size - 1, 0);
 		write(biofd, &c, 1);
@@ -618,7 +623,7 @@ load1arg(cp)
 		nloc = SARMAG;
 		while (step(nloc))
 			nloc += sizeof(archdr) +
-			    round(atol(archdr.ar_size), sizeof (short));
+			    roundup(atol(archdr.ar_size), sizeof (short));
 		break;
 
 	/*
@@ -628,21 +633,27 @@ load1arg(cp)
 	 * for an entire pass (i.e. you can get away with backward references
 	 * when there is a table of contents!)
 	 */
-	case 2:
+	case 2: {
+		int32_t tnum32, ssiz32;
+		int nranlib, ri;
+
 		nloc = SARMAG + sizeof (archdr);
-		dseek(&text, nloc, sizeof (tnum));
-		mget((char *)&tnum, sizeof (tnum), &text);
-		nloc += sizeof (tnum);
-		tab = (struct ranlib *)malloc(tnum);
+		dseek(&text, nloc, sizeof (tnum32));
+		mget((char *)&tnum32, sizeof (tnum32), &text);
+		nloc += sizeof (tnum32);
+		nranlib = tnum32 / RANLIB_DISK_SIZE;
+		tab = (struct ranlib *)malloc(nranlib * sizeof (struct ranlib));
 		if (tab == 0)
 			error(1, "ran out of memory (toc)");
-		dseek(&text, nloc, tnum);
-		mget((char *)tab, tnum, &text);
-		nloc += tnum;
-		tnum /= sizeof (struct ranlib);
-		dseek(&text, nloc, sizeof (ssiz));
-		mget((char *)&ssiz, sizeof (ssiz), &text);
-		nloc += sizeof (ssiz);
+		dseek(&text, nloc, tnum32);
+		for (ri = 0; ri < nranlib; ri++)
+			mget_ranlib(&tab[ri], &text);
+		nloc += tnum32;
+		tnum = nranlib;
+		dseek(&text, nloc, sizeof (ssiz32));
+		mget((char *)&ssiz32, sizeof (ssiz32), &text);
+		ssiz = ssiz32;
+		nloc += sizeof (ssiz32);
 		tabstr = (char *)malloc(ssiz);
 		if (tabstr == 0)
 			error(1, "ran out of memory (tocstr)");
@@ -656,10 +667,11 @@ load1arg(cp)
 		}
 		while (ldrand())
 			continue;
-		cfree((char *)tab);
-		cfree(tabstr);
-		nextlibp(-1);
+		free((char *)tab);
+		free(tabstr);
+		nextlibp((off_t)-1);
 		break;
+	}
 
 	/*
 	 * Table of contents is out of date, so search
@@ -671,7 +683,7 @@ load1arg(cp)
 		nloc = SARMAG;
 		do
 			nloc += sizeof(archdr) +
-			    round(atol(archdr.ar_size), sizeof(short));
+			    roundup(atol(archdr.ar_size), sizeof(short));
 		while (step(nloc));
 		break;
 	}
@@ -690,7 +702,7 @@ step(nloc)
 
 	dseek(&text, nloc, (long) sizeof archdr);
 	if (text.size <= 0) {
-		nextlibp(-1);
+		nextlibp((off_t)-1);
 		return (0);
 	}
 	getarhdr();
@@ -736,7 +748,7 @@ ldrand()
 
 	tplast = &tab[tnum-1];
 	for (tp = tab; tp <= tplast; tp++) {
-		if ((hp = slookup(tp->ran_un.ran_name)) == 0)
+		if ((hp = slookup(tp->ran_un.ran_name)) == 0 || *hp == 0)
 			continue;
 		sp = *hp;
 		if (sp->n_type != N_EXT+N_UNDF)
@@ -774,23 +786,23 @@ load1(libflg, loc)
 		fstat(infil, &stb);
 		maxoff = stb.st_size;
 	}
-	if (N_STROFF(filhdr) + sizeof (off_t) >= maxoff)
+	if (N_STROFF(filhdr) + DISK_OFF_SIZE >= maxoff)
 		error(1, "too small (old format .o?)");
 	ctrel = tsize; cdrel += dsize; cbrel += bsize;
 	ndef = 0;
-	nlocal = sizeof(cursym);
+	nlocal = DISK_NLIST_SIZE;
 	savnext = nextsym;
 	loc += N_SYMOFF(filhdr);
 	dseek(&text, loc, filhdr.a_syms);
-	dseek(&reloc, loc + filhdr.a_syms, sizeof(off_t));
+	dseek(&reloc, loc + filhdr.a_syms, DISK_OFF_SIZE);
 	mget(&size, sizeof (size), &reloc);
-	dseek(&reloc, loc + filhdr.a_syms+sizeof (off_t), size-sizeof (off_t));
+	dseek(&reloc, loc + filhdr.a_syms+DISK_OFF_SIZE, size-DISK_OFF_SIZE);
 	curstr = (char *)malloc(size);
 	if (curstr == NULL)
 		error(1, "no space for string table");
-	mget(curstr+sizeof(off_t), size-sizeof(off_t), &reloc);
+	mget(curstr+DISK_OFF_SIZE, size-DISK_OFF_SIZE, &reloc);
 	while (text.size > 0) {
-		mget((char *)&cursym, sizeof(struct nlist), &text);
+		mget_nlist(&cursym, &text);
 		if (cursym.n_un.n_strx) {
 			if (cursym.n_un.n_strx<sizeof(size) ||
 			    cursym.n_un.n_strx>=size)
@@ -801,7 +813,7 @@ load1(libflg, loc)
 		if ((type&N_EXT)==0) {
 			if (Xflag==0 || cursym.n_un.n_name[0]!='L' ||
 			    type & N_STAB)
-				nlocal += sizeof cursym;
+				nlocal += DISK_NLIST_SIZE;
 			continue;
 		}
 		symreloc();
@@ -822,8 +834,8 @@ load1(libflg, loc)
 	}
 	if (libflg==0 || ndef) {
 		tsize += filhdr.a_text;
-		dsize += round(filhdr.a_data, sizeof (long));
-		bsize += round(filhdr.a_bss, sizeof (long));
+		dsize += roundup(filhdr.a_data, VAX_LONG);
+		bsize += roundup(filhdr.a_bss, VAX_LONG);
 		ssize += nlocal;
 		trsize += filhdr.a_trsize;
 		drsize += filhdr.a_drsize;
@@ -885,8 +897,8 @@ middle()
 	csize = 0;
 	if (!Aflag)
 		addsym = symseg[0].sy_first;
-	database = round(tsize+textbase,
-	    (nflag||zflag? pagesize : sizeof (long)));
+	database = roundup(tsize+textbase,
+	    (nflag||zflag? pagesize : VAX_LONG));
 	database += hsize;
 	if (dflag || rflag==0) {
 		ldrsym(p_etext, tsize, N_EXT+N_TEXT);
@@ -896,13 +908,13 @@ middle()
 			sp = xsym(i);
 			if ((s=sp->n_type)==N_EXT+N_UNDF &&
 			    (t = sp->n_value)!=0) {
-				if (t >= sizeof (double))
-					rnd = sizeof (double);
-				else if (t >= sizeof (long))
-					rnd = sizeof (long);
+				if (t >= 8)
+					rnd = 8;
+				else if (t >= VAX_LONG)
+					rnd = VAX_LONG;
 				else
-					rnd = sizeof (short);
-				csize = round(csize, rnd);
+					rnd = 2;
+				csize = roundup(csize, rnd);
 				sp->n_value = csize;
 				sp->n_type = N_EXT+N_COMM;
 				ocsize = csize;	
@@ -917,7 +929,7 @@ middle()
 	/*
 	 * Now set symbols to their final value
 	 */
-	csize = round(csize, sizeof (long));
+	csize = roundup(csize, VAX_LONG);
 	torigin = textbase;
 	dorigin = database;
 	corigin = dorigin + dsize;
@@ -961,7 +973,7 @@ middle()
 	if (sflag || xflag)
 		ssize = 0;
 	bsize += csize;
-	nsym = ssize / (sizeof cursym);
+	nsym = ssize / DISK_NLIST_SIZE;
 	if (Aflag) {
 		fixspec(p_etext,torigin);
 		fixspec(p_edata,dorigin);
@@ -1000,15 +1012,12 @@ struct	biobuf toutb;
 setupout()
 {
 	int bss;
-	extern char *sys_errlist[];
-	extern int errno;
-
 	ofilemode = 0777 & ~umask(0);
 	biofd = creat(ofilename, 0666 & ofilemode);
 	if (biofd < 0) {
 		filname = ofilename;		/* kludge */
 		archdr.ar_name[0] = 0;		/* kludge */
-		error(1, sys_errlist[errno]);	/* kludge */
+		error(1, strerror(errno));	/* kludge */
 	} else {
 		struct stat mybuf;		/* kls kludge */
 		fstat(biofd, &mybuf);		/* suppose file exists, wrong*/
@@ -1021,15 +1030,15 @@ setupout()
 	bopen(tout, 0);
 	filhdr.a_magic = nflag ? NMAGIC : (zflag ? ZMAGIC : OMAGIC);
 	filhdr.a_text = nflag ? tsize :
-	    round(tsize, zflag ? pagesize : sizeof (long));
-	filhdr.a_data = zflag ? round(dsize, pagesize) : dsize;
+	    roundup(tsize, zflag ? pagesize : VAX_LONG);
+	filhdr.a_data = zflag ? roundup(dsize, pagesize) : dsize;
 	bss = bsize - (filhdr.a_data - dsize);
 	if (bss < 0)
 		bss = 0;
 	filhdr.a_bss = bss;
 	filhdr.a_trsize = trsize;
 	filhdr.a_drsize = drsize;
-	filhdr.a_syms = sflag? 0: (ssize + (sizeof cursym)*symx(nextsym));
+	filhdr.a_syms = sflag? 0: (ssize + DISK_NLIST_SIZE*symx(nextsym));
 	if (entrypt) {
 		if (entrypt->n_type!=N_EXT+N_TEXT)
 			error(0, "entry point not in text");
@@ -1053,7 +1062,7 @@ setupout()
 	}
 	if (sflag==0 || xflag==0) {
 		outb(&sout, filhdr.a_syms);
-		wroff += sizeof (offset);
+		wroff += DISK_OFF_SIZE;
 		outb(&strout, 0);
 	}
 }
@@ -1127,20 +1136,20 @@ long loc;
 	symno = -1;
 	loc += N_TXTOFF(filhdr);
 	dseek(&text, loc+filhdr.a_text+filhdr.a_data+
-		filhdr.a_trsize+filhdr.a_drsize+filhdr.a_syms, sizeof(off_t));
+		filhdr.a_trsize+filhdr.a_drsize+filhdr.a_syms, DISK_OFF_SIZE);
 	mget(&size, sizeof(size), &text);
 	dseek(&text, loc+filhdr.a_text+filhdr.a_data+
-		filhdr.a_trsize+filhdr.a_drsize+filhdr.a_syms+sizeof(off_t),
-		size - sizeof(off_t));
+		filhdr.a_trsize+filhdr.a_drsize+filhdr.a_syms+DISK_OFF_SIZE,
+		size - DISK_OFF_SIZE);
 	curstr = (char *)malloc(size);
 	if (curstr == NULL)
 		error(1, "out of space reading string table (pass 2)");
-	mget(curstr+sizeof(off_t), size-sizeof(off_t), &text);
+	mget(curstr+DISK_OFF_SIZE, size-DISK_OFF_SIZE, &text);
 	dseek(&text, loc+filhdr.a_text+filhdr.a_data+
 		filhdr.a_trsize+filhdr.a_drsize, filhdr.a_syms);
 	while (text.size > 0) {
 		symno++;
-		mget((char *)&cursym, sizeof(struct nlist), &text);
+		mget_nlist(&cursym, &text);
 		if (cursym.n_un.n_strx) {
 			if (cursym.n_un.n_strx<sizeof(size) ||
 			    cursym.n_un.n_strx>=size)
@@ -1223,13 +1232,13 @@ long loc;
 	dseek(&reloc, loc+filhdr.a_text+filhdr.a_data+filhdr.a_trsize,
 	    filhdr.a_drsize);
 	load2td(cdrel, dorigin - database, dout, drout);
-	while (filhdr.a_data & (sizeof(long)-1)) {
+	while (filhdr.a_data & (VAX_LONG-1)) {
 		bputc(0, dout);
 		filhdr.a_data++;
 	}
 	torigin += filhdr.a_text;
-	dorigin += round(filhdr.a_data, sizeof (long));
-	borigin += round(filhdr.a_bss, sizeof (long));
+	dorigin += roundup(filhdr.a_data, VAX_LONG);
+	borigin += roundup(filhdr.a_bss, VAX_LONG);
 	free(curstr);
 }
 
@@ -1286,7 +1295,7 @@ tracesym()
  * each relocation datum address by our base position in the new segment.
  */
 load2td(creloc, position, b1, b2)
-	long creloc, offset;
+	long creloc, position;
 	struct biobuf *b1, *b2;
 {
 	register struct nlist *sp;
@@ -1322,8 +1331,8 @@ load2td(creloc, position, b1, b2)
 			tw = *(short *)cp;
 			break;
 
-		case 2:		/* long */
-			tw = *(long *)cp;
+		case 2:		/* long (32-bit on VAX) */
+			tw = *(int32_t *)cp;
 			break;
 
 		default:
@@ -1403,8 +1412,8 @@ load2td(creloc, position, b1, b2)
 				error(0, "word displacement overflow");
 			*(short *)cp = tw;
 			break;
-		case 2:		/* long */
-			*(long *)cp = tw;
+		case 2:		/* long (32-bit on VAX) */
+			*(int32_t *)cp = tw;
 			break;
 		}
 		/*
@@ -1420,8 +1429,8 @@ load2td(creloc, position, b1, b2)
 	bwrite(codep, codesz, b1);
 	if (rflag)
 		bwrite(relp, relsz, b2);
-	cfree((char *)relp);
-	cfree(codep);
+	free((char *)relp);
+	free(codep);
 }
 
 finishout()
@@ -1433,7 +1442,7 @@ finishout()
 		nsymt = symx(nextsym);
 		for (i = 0; i < nsymt; i++)
 			symwrite(xsym(i), sout);
-		bwrite(&offset, sizeof offset, sout);
+		{ int32_t off32 = offset; bwrite(&off32, DISK_OFF_SIZE, sout); }
 	}
 	if (!ofilfnd) {
 		unlink("a.out");
@@ -1505,12 +1514,43 @@ top:
 		n -= take;
 		sp->size -= take;
 		sp->pos += take;
-		dseek(sp, (sp->bno+1+take/BLKSIZE)*BLKSIZE, -1);
+		dseek(sp, (sp->bno+1+take/BLKSIZE)*BLKSIZE, (long)-1);
 		goto top;
 	}
 	*loc++ = get(sp);
 	--n;
 	goto top;
+}
+
+/*
+ * Read one nlist entry from disk (12 bytes) into the in-memory struct.
+ */
+mget_nlist(np, sp)
+	struct nlist *np;
+	STREAM *sp;
+{
+	struct nlist_disk nd;
+
+	mget((char *)&nd, DISK_NLIST_SIZE, sp);
+	np->n_un.n_strx = nd.nd_strx;
+	np->n_type = nd.nd_type;
+	np->n_other = nd.nd_other;
+	np->n_desc = nd.nd_desc;
+	np->n_value = nd.nd_value;
+}
+
+/*
+ * Read one ranlib entry from disk (8 bytes) into the in-memory struct.
+ */
+mget_ranlib(rp, sp)
+	struct ranlib *rp;
+	STREAM *sp;
+{
+	int32_t buf[2];
+
+	mget((char *)buf, RANLIB_DISK_SIZE, sp);
+	rp->ran_un.ran_strx = buf[0];
+	rp->ran_off = buf[1];
 }
 
 symwrite(sp, bp)
@@ -1519,6 +1559,7 @@ symwrite(sp, bp)
 {
 	register int len;
 	register char *str;
+	struct nlist_disk nd;
 
 	str = sp->n_un.n_name;
 	if (str) {
@@ -1527,7 +1568,12 @@ symwrite(sp, bp)
 		bwrite(str, len, strout);
 		offset += len;
 	}
-	bwrite(sp, sizeof (*sp), bp);
+	nd.nd_strx = sp->n_un.n_strx;
+	nd.nd_type = sp->n_type;
+	nd.nd_other = sp->n_other;
+	nd.nd_desc = sp->n_desc;
+	nd.nd_value = sp->n_value;
+	bwrite((char *)&nd, DISK_NLIST_SIZE, bp);
 	sp->n_un.n_name = str;
 }
 
@@ -1600,21 +1646,28 @@ char *acp;
 	archdr.ar_name[0] = '\0';
 	filname = cp;
 	if (cp[0]=='-' && cp[1]=='l') {
-		char *locfilname = "/usr/local/lib/libxxxxxxxxxxxxxxx";
+		static char libpath[256];
+		static char libdir[256];
 		if(cp[2] == '\0')
 			cp = "-la";
-		filname = "/usr/lib/libxxxxxxxxxxxxxxx";
-		for(c=0; cp[c+2]; c++) {
-			filname[c+12] = cp[c+2];
-			locfilname[c+18] = cp[c+2];
+		/* resolve library dir relative to ld binary via /proc/self/exe */
+		strcpy(libdir, "/usr/lib");
+		{ static char selfpath[1024];
+		  int n = readlink("/proc/self/exe", selfpath, sizeof selfpath - 1);
+		  if (n > 0) {
+			char *sl; selfpath[n] = '\0';
+			for (sl = selfpath+n; sl > selfpath && sl[-1] != '/'; sl--);
+			if (sl-selfpath >= 4 &&
+			    sl[-4]=='b' && sl[-3]=='i' && sl[-2]=='n' && sl[-1]=='/') {
+				sl[-4] = '\0';
+				sprintf(libdir, "%slib", selfpath);
+			}
+		  }
 		}
-		filname[c+12] = locfilname[c+18] = '.';
-		filname[c+13] = locfilname[c+19] = 'a';
-		filname[c+14] = locfilname[c+20] = '\0';
-		if ((infil = open(filname+4, 0)) >= 0) {
-			filname += 4;
-		} else if ((infil = open(filname, 0)) < 0) {
-			filname = locfilname;
+		sprintf(libpath, "%s/lib%s.a", libdir, cp+2);
+		filname = libpath;
+		if ((infil = open(filname, 0)) < 0) {
+			filname = libpath; /* keep for error message */
 		}
 	}
 	if (infil == -1 && (infil = open(filname, 0)) < 0)
@@ -1828,7 +1881,7 @@ off_t loc;
 	if (filhdr.a_text&01 || filhdr.a_data&01)
 		error(1, "text/data size odd");
 	if (filhdr.a_magic == NMAGIC || filhdr.a_magic == ZMAGIC) {
-		cdrel = -round(filhdr.a_text, pagesize);
+		cdrel = -roundup(filhdr.a_text, pagesize);
 		cbrel = cdrel - filhdr.a_data;
 	} else if (filhdr.a_magic == OMAGIC) {
 		cdrel = -filhdr.a_text;
@@ -1837,7 +1890,7 @@ off_t loc;
 		error(1, "bad format");
 }
 
-round(v, r)
+roundup(v, r)
 	int v;
 	u_long r;
 {
@@ -1904,7 +1957,11 @@ top:
 			put = cnt;
 		bp->b_nleft -= put;
 		to = bp->b_ptr;
+#ifdef vax
 		asm("movc3 r8,(r11),(r7)");
+#else
+		memcpy(to, p, put);
+#endif
 		bp->b_ptr += put;
 		p += put;
 		cnt -= put;

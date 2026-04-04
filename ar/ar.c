@@ -48,9 +48,9 @@ char	**namv;
 int	namc;
 char	*arnam;
 char	*ponam;
-char	*tmpnam		=	{ "/tmp/vXXXXX" };
-char	*tmp1nam	=	{ "/tmp/v1XXXXX" };
-char	*tmp2nam	=	{ "/tmp/v2XXXXX" };
+char	ar_tmpnam[]	=	"/tmp/vXXXXXX";
+char	tmp1nam[]	=	"/tmp/v1XXXXXX";
+char	tmp2nam[]	=	"/tmp/v2XXXXXX";
 char	*tfnam;
 char	*tf1nam;
 char	*tf2nam;
@@ -66,7 +66,11 @@ char	buf[BUFSIZ];
 int	truncate;			/* ok to truncate argument filenames */
 
 char	*trim();
+#ifdef vax
 char	*mktemp();
+#else
+int	mkstemp();
+#endif
 char	*ctime();
 
 main(argc, argv)
@@ -128,9 +132,9 @@ char *argv[];
 		done(1);
 	}
 	if(flg['l'-'a']) {
-		tmpnam = "vXXXXX";
-		tmp1nam = "v1XXXXX";
-		tmp2nam = "v2XXXXX";
+		strcpy(ar_tmpnam, "vXXXXXX");
+		strcpy(tmp1nam, "v1XXXXXX");
+		strcpy(tmp2nam, "v2XXXXXX");
 	}
 	if(flg['i'-'a'])
 		flg['b'-'a']++;
@@ -273,9 +277,14 @@ mcmd()
 	init();
 	if(getaf())
 		noar();
+#ifdef vax
 	tf2nam = mktemp(tmp2nam);
 	close(creat(tf2nam, 0600));
 	tf2 = open(tf2nam, 2);
+#else
+	tf2nam = tmp2nam;
+	tf2 = mkstemp(tf2nam);
+#endif
 	if(tf2 < 0) {
 		fprintf(stderr, "ar: cannot create third temp\n");
 		done(1);
@@ -341,9 +350,14 @@ qcmd()
 init()
 {
 
-	tfnam = mktemp(tmpnam);
+#ifdef vax
+	tfnam = mktemp(ar_tmpnam);
 	close(creat(tfnam, 0600));
 	tf = open(tfnam, 2);
+#else
+	tfnam = ar_tmpnam;
+	tf = mkstemp(tfnam);
+#endif
 	if(tf < 0) {
 		fprintf(stderr, "ar: cannot create temp file\n");
 		done(1);
@@ -641,9 +655,14 @@ bamatch()
 
 	case 2:
 		bastate = 0;
+#ifdef vax
 		tf1nam = mktemp(tmp1nam);
 		close(creat(tf1nam, 0600));
 		f = open(tf1nam, 2);
+#else
+		tf1nam = tmp1nam;
+		f = mkstemp(tf1nam);
+#endif
 		if(f < 0) {
 			fprintf(stderr, "ar: cannot create second temp\n");
 			return;
@@ -747,10 +766,10 @@ pmode()
 	register int **mp;
 
 	for (mp = &m[0]; mp < &m[9];)
-		select(*mp++);
+		ar_select(*mp++);
 }
 
-select(pairp)
+ar_select(pairp)
 int *pairp;
 {
 	register int n, *ap;
