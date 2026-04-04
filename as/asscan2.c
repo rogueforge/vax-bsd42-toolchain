@@ -22,10 +22,11 @@ fillinbuffer()
 		int	got;
 
 	nread = 0;
+
 	if (scannerhadeof == 0){
 		goal = sizeof(inbuffer);
 		do {
-			got = read(stdin->_file, inbuffer + nread, goal);
+			got = read(fileno(stdin), inbuffer + nread, goal);
 			if (got == 0)
 				scannerhadeof = 1;
 			if (got <= 0)
@@ -54,8 +55,8 @@ scan_dot_s(bufferbox)
 {
 	reg	char	*inbufptr;
 	reg	int	inbufcnt;
-	reg	int	ryylval;	/* local copy of lexical value */
-	extern	int	yylval;		/* global copy of lexical value */
+	reg	long	ryylval;	/* local copy of lexical value */
+	extern	long	yylval;		/* global copy of lexical value */
 	reg	int	val;		/* the value returned */
 		int	i;		/* simple counter */
 	reg	char	*rcp;	
@@ -70,13 +71,13 @@ scan_dot_s(bufferbox)
 		struct	Opcode		opstruct;
 	reg	int	strlg;		/* the length of a string */
 
-	(bytetoktype *)bufptr = (bytetoktype *) & (bufferbox->toks[0]);	
-	(bytetoktype *)bufub = &(bufferbox->toks[AVAILTOKS]);
+	bufptr = (ptrall) & (bufferbox->toks[0]);
+	bufub = (ptrall) &(bufferbox->toks[AVAILTOKS]);
 
 	MEMTOREGBUF;
 	if (newfflag){
 		newfflag = 0;
-		ryylval = (int)savestr(newfname, strlen(newfname)+1, STR_BOTH);
+		ryylval = (long)savestr(newfname, strlen(newfname)+1, STR_BOTH);
 
 		ptoken(bufptr, IFILE);
 		ptoken(bufptr, STRING);
@@ -84,8 +85,9 @@ scan_dot_s(bufferbox)
 
 		ptoken(bufptr, ILINENO);
 		ptoken(bufptr, INT);
-		pint(bufptr,  1);
+		plong(bufptr,  1);	/* yylex reads INT with glong */
 	}
+
 
 	while (bufptr < bufub){
    loop:
@@ -148,7 +150,7 @@ scan_dot_s(bufferbox)
 				if (ch == '"'){
 					ptoken(bufptr, ILINENO);
 					ptoken(bufptr, INT);
-					pint(bufptr, intval - 1);
+					plong(bufptr, intval - 1);
 					ptoken(bufptr, IFILE);
 					/*
 					 *	The '"' has already been
@@ -240,14 +242,14 @@ scan_dot_s(bufferbox)
 		while (INCHARSET(ch, SPACE))
 			ch = getchar();
 		ungetc(ch);
-	
+
 		switch((op = *lookup(1))->s_tag){
 		case 0:
 		case LABELID:
 			/*
 			 *	Its a name... (Labels are subsets of name)
 			 */
-			ryylval = (int)op;
+			ryylval = (long)op;
 			val = NAME;
 			break;
 		case INST0:
@@ -374,7 +376,7 @@ scan_dot_s(bufferbox)
 		 *	the trailing null, the client can just change STRLEN
 		 */
 		putc(0, strfile);
-		ryylval = (int)savestr((char *)0, strlg + 1, STR_FILE);
+		ryylval = (long)savestr((char *)0, strlg + 1, STR_FILE);
 		val = STRING;
 		((struct strdesc *)ryylval)->sd_strlen -= 1;
 		goto ret;
@@ -411,9 +413,9 @@ scan_dot_s(bufferbox)
 				break;
 		case 	BIGNUM:	pnumber(bufptr, yybignum);
 				break;
-		case	STRING:	pptr(bufptr, (int)(char *)ryylval);
+		case	STRING:	pptr(bufptr, (long)ryylval);
 				break;
-		case	NAME:	pptr(bufptr, (int)(struct symtab *)ryylval);
+		case	NAME:	pptr(bufptr, (long)ryylval);
 				break;
 		case	REG:	pchar(bufptr, ryylval);
 				break;	
@@ -423,14 +425,14 @@ scan_dot_s(bufferbox)
 				break;
 		case 	IJXXX:
 				popcode(bufptr, opstruct);
-				pptr(bufptr, (int)(struct symtab *)symalloc());
+				pptr(bufptr, (long)symalloc());
 				break;
 		case	ISTAB:
 		case	ISTABSTR:
 		case	ISTABNONE:
 		case	ISTABDOT:
 		case	IALIGN:
-				pptr(bufptr, (int)(struct symtab *)symalloc());
+				pptr(bufptr, (long)symalloc());
 				break;
 	/*
 	 *	default:

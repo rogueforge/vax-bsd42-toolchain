@@ -30,7 +30,7 @@ int	droppedLP;		/*one is analyzing an expression beginning with*/
 				/*shifted. (Used to parse (<expr>)(rn)*/
 
 char	yytext[NCPName+2];	/*the lexical image*/
-int	yylval;			/*the lexical value; sloppy typing*/
+long	yylval;			/*the lexical value; sloppy typing*/
 struct	Opcode		yyopcode;	/* lexical value for an opcode */
 Bignum	yybignum;		/* lexical value for a big number */
 /*
@@ -113,7 +113,7 @@ yyparse()
 			(void)sprintf(yytext, "L%d\001%d", i, lgensym[i]);
 			lgensym[i]++;
 			genref[i] = 0;
-			yylval = (int)*lookup(passno == 1);
+			yylval = (long)*lookup(passno == 1);
 			val = NAME;
 			np = (struct symtab *)yylval;
 			goto restlab;
@@ -651,8 +651,8 @@ restlab:
 	if (passno == 2) goto errorfix;
 	stpt = (struct symtab *)yylval;
 	stabstart = tokptr;
-	(bytetoktype *)stabstart -= sizeof(struct symtab *);
-	(bytetoktype *)stabstart -= sizeof(bytetoktype);
+	stabstart -= sizeof(struct symtab *);
+	stabstart -= sizeof(bytetoktype);
 	shift;
 	if (auxval == ISTABSTR){
 		stringp = (struct strdesc *)yylval;
@@ -990,11 +990,12 @@ shiftoerror(token)
 /*VARARGS1*/
 yyerror(s, a1, a2,a3,a4,a5)
 	char	*s;
+	long	a1, a2, a3, a4, a5;
 {
 
 #define	sink stdout
 
-	if (anyerrs == 0 && anywarnings == 0 && ! silent) 
+	if (anyerrs == 0 && anywarnings == 0 && ! silent)
 		fprintf(sink, "Assembler:\n");
 	anyerrs++;
 	if (silent)
@@ -1008,6 +1009,7 @@ yyerror(s, a1, a2,a3,a4,a5)
 /*VARARGS1*/
 yywarning(s, a1, a2,a3,a4,a5)
 	char	*s;
+	long	a1, a2, a3, a4, a5;
 {
 #define	sink stdout
 	if (anyerrs == 0 && anywarnings == 0 && ! silent) 

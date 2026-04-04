@@ -1705,7 +1705,7 @@ lookup( name, s) char *name; {
 		if( ++j >= NCHNAM ) break;
 		}
 #else
-	i = (int)name;
+	i = (unsigned long)name % SYMTSZ;
 #endif
 	i = i%SYMTSZ;
 	sp = &stab[ii=i];

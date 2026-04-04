@@ -29,7 +29,7 @@ unsigned caloff(){
 NODE *lastfree;  /* pointer to last free node; (for allocator) */
 
 	/* VARARGS1 */
-uerror( s, a ) char *s; { /* nonfatal error message */
+uerror( s, a ) char *s; long a; { /* nonfatal error message */
 	/* the routine where is different for pass 1 and pass 2;
 	/*  it tells where the error took place */
 
@@ -44,7 +44,7 @@ uerror( s, a ) char *s; { /* nonfatal error message */
 	}
 
 	/* VARARGS1 */
-cerror( s, a, b, c ) char *s; { /* compiler error: die */
+cerror( s, a, b, c ) char *s; long a, b, c; { /* compiler error: die */
 	where('c');
 	if( nerrors && nerrors <= 30 ){ /* give the compiler the benefit of the doubt */
 		fprintf( stderr, "cannot recover from earlier errors: goodbye!\n" );
@@ -63,7 +63,7 @@ cerror( s, a, b, c ) char *s; { /* compiler error: die */
 int Wflag = 0; /* Non-zero means do not print warnings */
 
 	/* VARARGS1 */
-werror( s, a, b ) char *s; {  /* warning */
+werror( s, a, b ) char *s; long a, b; {  /* warning */
 	if(Wflag) return;
 	where('w');
 	fprintf( stderr, "warning: " );

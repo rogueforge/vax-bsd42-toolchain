@@ -480,7 +480,7 @@ open_a_out()
 		yyerror("Cannot create %s", outfile);
 		delexit();
 	}
-	biofd = a_out_file->_file;
+	biofd = fileno(a_out_file);
 	a_out_off = 0;
 }
 
@@ -643,9 +643,9 @@ reloc_syms()
 
 fix_a_out()
 {
-	if (lseek(a_out_file->_file, 0L, 0) < 0L)
+	if (lseek(fileno(a_out_file), 0L, 0) < 0L)
 		yyerror("Reposition for header rewrite fails");
-	if (write(a_out_file->_file, (char *)&hdr, sizeof (struct exec)) < 0)
+	if (write(fileno(a_out_file), (char *)&hdr, sizeof (struct exec)) < 0)
 		yyerror("Rewrite of header fails");
 }
 

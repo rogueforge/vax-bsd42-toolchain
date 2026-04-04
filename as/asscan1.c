@@ -65,7 +65,7 @@ inttoktype yylex()
 	 *	No local variables to be allocated; this saves
 	 *	one piddling instruction..
 	 */
-	static	int	Lastjxxx;
+	static	long	Lastjxxx;
 
 	bufptr = tokptr;		/*copy in the global value*/
    top:
@@ -88,7 +88,7 @@ inttoktype yylex()
 				locxp->e_xtype = XABS;
 				locxp->e_xloc = 0;
 				locxp->e_xname = NULL;
-				yylval = (int)locxp;
+				yylval = (long)locxp;
 				break;
 		case	BIGNUM:	
 				if (xp >= &explist[NEXP])
@@ -202,13 +202,13 @@ inttoktype yylex()
 			}
 			buftail->tok_next = 0;
 		}	/*end of need to get more buffers*/
-		(bytetoktype *)bufptr = &(emptybuf->toks[0]);
+		bufptr = (ptrall)&(emptybuf->toks[0]);
 		if (passno == 1)
 			scan_dot_s(emptybuf);
 	    } else {	/*don't use VM*/
 		bufno ^= 1;
 		emptybuf = &tokbuf[bufno];
-		((bytetoktype *)bufptr) = &(emptybuf->toks[0]);
+		bufptr = (ptrall)&(emptybuf->toks[0]);
 		if (passno == 1){
 			/*
 			 *	First check if there are things to write
@@ -229,7 +229,7 @@ inttoktype yylex()
 		    }
 		}
 	    }	/*end of using a real live file*/
-	    (char *)tokub = (char *)bufptr + emptybuf->tok_count;
+	    tokub = (ptrall)((char *)bufptr + emptybuf->tok_count);
 #ifdef DEBUG
 	    firsttoken = bufptr;
 	    if (debug)
@@ -280,7 +280,7 @@ buildskip(from, to)
 		/*
 		 *	Now, force from to be in the same buffer as to
 		 */
-		(bytetoktype *)from = (bytetoktype *)&(emptybuf->toks[0]);
+		from = (ptrall)&(emptybuf->toks[0]);
 	}
 	/*
 	 *	Now, to and from are in the same buffer
@@ -300,15 +300,17 @@ buildskip(from, to)
 }
 
 movestr(to, from, lg)
-	char	*to;	/* 4(ap) */ 
-	char	*from;	/* 8(ap) */
-	int	lg;	/* 12(ap) */
+	char	*to;
+	char	*from;
+	int	lg;
 {
 	if (lg <= 0)
 		return;
-	;
+#ifdef vax
 	asm("movc3	12(ap),*8(ap),*4(ap)");
-	;
+#else
+	memcpy(to, from, lg);
+#endif
 }
 
 new_dot_s(namep)

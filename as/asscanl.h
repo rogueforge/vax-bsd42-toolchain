@@ -86,21 +86,21 @@ ptrall	tokub;			/*the last token in the current token buffer*/
  *	as they use putchar for each character, nested two deep in loops.
  */
 #define writeTEST(pointer, size, nelements, ioptr) \
-	write(ioptr->_file, pointer, nelements * size) != nelements * size
+	write(fileno(ioptr), pointer, nelements * size) != nelements * size
 
 #define readTEST(pointer, size, nelements, ioptr) \
-	read(ioptr->_file, pointer, nelements * size) != nelements * size
+	read(fileno(ioptr), pointer, nelements * size) != nelements * size
 
 #define bskiplg(from, length) \
 	*(lgtype *)from = length; \
-	(bytetoktype *)from += sizeof(lgtype) + length
+	from += sizeof(lgtype) + length
 
 #define bskipfromto(from, to) \
 	*(lgtype *)from = (bytetoktype *)to - (bytetoktype *)from - sizeof(lgtype); \
-	(bytetoktype *)from += sizeof (lgtype) + (bytetoktype *)to - (bytetoktype *)from
+	from += sizeof (lgtype) + ((bytetoktype *)to - (bytetoktype *)from)
 
 #define eatskiplg(from) \
-	(bytetoktype *)from += sizeof(lgtype) + *(lgtype *)from
+	from += sizeof(lgtype) + *(lgtype *)from
 
 #ifdef DEBUG
 	ptrall	firsttoken;
@@ -112,7 +112,7 @@ ptrall	tokub;			/*the last token in the current token buffer*/
  *	They are the semantic values associated with a particular token.
  *	The token itself is the return value from yylex()
  */
-int	yylval;			/* normal semantic value */
+long	yylval;			/* normal semantic value */
 Bignum	yybignum;		/* a big number */
 struct	Opcode	yyopcode;	/* a structure opcode */
 
@@ -123,5 +123,5 @@ int	scanlineno;		/*the scanner's linenumber*/
 /*
  *	Definitions for sets of characters
  */
-readonly short charsets[];
-readonly short type[];
+extern readonly short charsets[];
+extern readonly short type[];

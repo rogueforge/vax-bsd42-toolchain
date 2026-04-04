@@ -34,7 +34,7 @@ char cinit;
 
 /* some code depends on whether characters are sign or zero extended */
 /*	#if '\377' < 0		not used here, old cpp doesn't understand */
-#if pdp11 | vax | mc68000
+#if pdp11 | vax | mc68000 | defined(__x86_64__) | defined(__i386__)
 #define COFF 128
 #else
 #define COFF 0
@@ -149,7 +149,7 @@ STATIC	char	*dirs[10];	/* -I and <> directories */
 char *strdex(), *copy(), *subst(), *trmdir();
 struct symtab *stsym();
 STATIC	int	fin	= STDIN;
-STATIC	FILE	*fout	= stdout;
+STATIC	FILE	*fout;	/* initialized to stdout in main */
 STATIC	int	nd	= 1;
 STATIC	int	pflag;	/* don't put out lines "# 12 foo.c" */
 int	passcom;	/* don't delete comments */
@@ -816,7 +816,7 @@ ppsym(s) char *s; {/* kluge */
 }
 
 /* VARARGS1 */
-pperror(s,x,y) char *s; {
+pperror(s,x,y) char *s; long x,y; {
 	if (fnames[ifno][0]) fprintf(stderr,
 # if gcos
 			"*%c*   \"%s\", line ", exfail >= 0 ? 'F' : 'W',
@@ -830,11 +830,11 @@ pperror(s,x,y) char *s; {
 	++exfail;
 }
 
-yyerror(s,a,b) char *s; {
+yyerror(s,a,b) char *s; long a,b; {
 	pperror(s,a,b);
 }
 
-ppwarn(s,x) char *s; {
+ppwarn(s,x) char *s; long x; {
 	int fail = exfail;
 	exfail = -1;
 	pperror(s,x);
@@ -993,6 +993,45 @@ strdex(s,c) char *s,c; {
 
 yywrap(){ return(1); }
 
+/*
+ * Compute the default include directory relative to the binary location.
+ * If argv[0] is ".../usr/bin/cpp", return ".../usr/include".
+ */
+STATIC char incdir[256];
+STATIC char selfpath[1024];
+
+char *
+getincdir(av0)
+	char *av0;
+{
+	char *p, *last;
+	int len;
+
+	/* If argv[0] has no directory, resolve via /proc/self/exe */
+	if (strchr(av0, '/') == 0) {
+		int n = readlink("/proc/self/exe", selfpath, sizeof selfpath - 1);
+		if (n > 0) { selfpath[n] = '\0'; av0 = selfpath; }
+	}
+
+	/* find last slash */
+	for (last=0, p=av0; *p; p++)
+		if (*p=='/') last=p;
+	if (last==0 || last-av0 < 4)
+		return 0;
+	/* back up over "bin/cpp" -> should be at ".../usr/" */
+	if (last-av0 >= 4 &&
+	    last[-3]=='b' && last[-2]=='i' && last[-1]=='n' && last[0]=='/') {
+		/* copy prefix up through the slash before "bin" */
+		len = last - 3 - av0 - 1;
+		if (len+8 >= sizeof incdir)
+			return 0;
+		strncpy(incdir, av0, len+1);
+		strcpy(incdir+len+1, "include");
+		return incdir;
+	}
+	return 0;
+}
+
 main(argc,argv)
 	char *argv[];
 {
@@ -1000,6 +1039,7 @@ main(argc,argv)
 	register char *p;
 	char *tf,**cp2;
 
+	if (fout == 0) fout = stdout;
 # if gcos
 	if (setjmp(env)) return (exfail);
 # endif
@@ -1105,10 +1145,10 @@ main(argc,argv)
 	[i don't see what the problem is.  jfr]
 */
 				} else if (fout==stdout) {
-					extern char _sobuf[BUFSIZ];
+					static char sobuf[BUFSIZ];
 					if (NULL==(fout=fopen(argv[i], "w"))) {
 						pperror("Can't create %s", argv[i]); exit(8);
-					} else {fclose(stdout); setbuf(fout,_sobuf);}
+					} else {fclose(stdout); setbuf(fout,sobuf);}
 # endif
 				} else pperror("extraneous name %s", argv[i]);
 			}
@@ -1118,7 +1158,9 @@ main(argc,argv)
 	exfail = 0;
 		/* after user -I files here are the standard include libraries */
 # if unix
-	dirs[nd++] = "/usr/include";
+	{ char *incpath = getincdir(argv[0]);
+	  if (incpath) dirs[nd++] = incpath;
+	}
 # endif
 # if gcos
 	dirs[nd++] = "cc/include";

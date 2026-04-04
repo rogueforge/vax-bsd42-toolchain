@@ -61,7 +61,7 @@ typedef u_short lgtype;			/*for storing length of strings or skiping*/
 #define	pnumber(ptr,val)	*(Bignum*)ptr=val,	ptr += sizeof(Bignum)
 #define	popcode(ptr,val)	*(struct Opcode*)ptr=val,	ptr += sizeof(struct Opcode)
 
-#define	pptr(ptr,val)		*(int *)ptr  = (val),	ptr += sizeof(ptrall)
+#define	pptr(ptr,val)		*(long *)ptr  = (long)(val),	ptr += sizeof(ptrall)
 #define	ptoken(ptr,val)		*ptr++  = val
 #define	pskiplg(ptr,val)	*(lgtype *)ptr  = val,	ptr += sizeof(short)
 
@@ -78,7 +78,7 @@ typedef u_short lgtype;			/*for storing length of strings or skiping*/
 #define	gnumber(val, ptr)	val = *(Bignum *)ptr, ptr += sizeof(Bignum)
 #define	gopcode(val, ptr)	val = *(struct Opcode *)ptr, ptr += sizeof(struct Opcode)
 
-#define	gptr(val, ptr)		val = *(int *)ptr, ptr += sizeof (ptrall)
+#define	gptr(val, ptr)		val = *(long *)ptr, ptr += sizeof (ptrall)
 #define	gtoken(val, ptr)	val = *ptr++
 #define	gskiplg(val, ptr)	val = *(lgtype *)ptr, ptr += sizeof (short)
 
