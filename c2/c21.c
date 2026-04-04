@@ -1025,46 +1025,50 @@ register char *s;
 	register int i;
 
 	source(s); /* handle addressing side effects */
+	if (!natural(s)) {
+		/* wild store, everything except constants vanishes */
+		for (i=NREG; --i>=0;)
+			if (regs[i][1] != '$')
+				regs[i][0] = regs[i][1] = 0;
+		conloc[0] = 0; ccloc[0] = 0;
+		return;
+	}
 	if ((i = isreg(s)) >= 0) {
-		*(short *)(regs[i]) = 0; /* if register destination, that reg is a goner */
+		/* if register destination, that reg is a goner */
+		regs[i][0] = regs[i][1] = 0;
 		switch(type & 0xF){
 		case DFLOAT:	/* clobber two at once */
 			/*FALLTHROUGH*/
 		case GFLOAT:
-			*(short *)(regs[i+1]) = 0;
+			regs[i+1][0] = regs[i+1][1] = 0;
 			break;
 		case HFLOAT:	/* clobber four at once */
-			*(short *)(regs[i+1]) = 0;
-			*(short *)(regs[i+2]) = 0;
-			*(short *)(regs[i+3]) = 0;
+			regs[i+1][0] = regs[i+1][1] = 0;
+			regs[i+2][0] = regs[i+2][1] = 0;
+			regs[i+3][0] = regs[i+3][1] = 0;
 			break;
 		}
 		switch((type>>4)&0xF){
 		case DFLOAT:	/* clobber two at once */
 			/*FALLTHROUGH*/
 		case GFLOAT:
-			*(short *)(regs[i+1]) = 0;
+			regs[i+1][0] = regs[i+1][1] = 0;
 			break;
 		case HFLOAT:	/* clobber four at once */
-			*(short *)(regs[i+1]) = 0;
-			*(short *)(regs[i+2]) = 0;
-			*(short *)(regs[i+3]) = 0;
+			regs[i+1][0] = regs[i+1][1] = 0;
+			regs[i+2][0] = regs[i+2][1] = 0;
+			regs[i+3][0] = regs[i+3][1] = 0;
 			break;
 		}
-		/*
-		if (DFLOAT==(type&0xF) || DFLOAT==((type>>4)&0xF))
-			*(short *)(regs[i+1]) = 0;
-		*/
 	}
 	for (i=NREG; --i>=0;)
 		if (regs[i][1]=='*' && equstr(s, regs[i]+2))
-			*(short *)(regs[i]) = 0; /* previous indirection through destination is invalid */
+			regs[i][0] = regs[i][1] = 0; /* previous indirection through destination is invalid */
 	while ((i = findrand(s,0)) >= 0) /* previous values of destination are invalid */
-		*(short *)(regs[i]) = 0;
-	if (!natural(s)) {/* wild store, everything except constants vanishes */
-		for (i=NREG; --i>=0;) if (regs[i][1] != '$') *(short *)(regs[i]) = 0;
-		conloc[0] = 0; ccloc[0] = 0;
-	} else setcc(s,type); /* natural destinations set condition codes */
+		regs[i][0] = regs[i][1] = 0;
+	if (*conloc && equstr(conloc, s))
+		conloc[0] = 0;
+	setcc(s, type); /* natural destinations set condition codes */
 }
 
 splitrand(p) struct node *p; {
