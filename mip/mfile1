@@ -158,6 +158,9 @@ extern int paramno;
 extern int autooff, argoff, strucoff;
 extern int regvar;
 extern int minrvar;
+extern int nregparam;
+extern int nghostregparam;
+extern int nghostlocal;
 extern int brkflag;
 extern char yytext[];
 

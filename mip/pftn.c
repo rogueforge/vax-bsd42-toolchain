@@ -361,9 +361,26 @@ defid( q, class )  NODE *q; {
 		psave( idp );
 		break;
 	case REGISTER:
-		p->offset = regvar--;
-		if( blevel == 1 ) p->sflags |= SSET;
-		if( regvar < minrvar ) minrvar = regvar;
+		if( cisreg( p->stype ) ){
+			p->offset = regvar--;
+			if( blevel == 1 ) p->sflags |= SSET;
+			if( regvar < minrvar ) minrvar = regvar;
+		} else {
+			if( blevel == 1 ) {
+				/* parameter phantom: defer to after locals */
+				nghostregparam++;
+				p->sflags |= SSET;
+				p->sclass = PARAM;
+			} else {
+				/* local phantom: consume slot in declaration order,
+				   but allow block-local reuse */
+				regvar--;
+				nghostlocal++;
+				if( regvar < minrvar ) minrvar = regvar;
+				p->sclass = AUTO;
+				oalloc( p, &autooff );
+			}
+		}
 		break;
 		}
 
@@ -403,6 +420,9 @@ ftnend(){ /* end of function */
 	paramno = 0;
 	autooff = AUTOINIT;
 	minrvar = regvar = MAXRVAR;
+	nregparam = 0;
+	nghostregparam = 0;
+	nghostlocal = 0;
 	reached = 1;
 	swx = 0;
 	swp = swtab;
@@ -1603,7 +1623,14 @@ fixclass( class, type ) TWORD type; {
 
 	case REGISTER:
 		if( blevel == 0 ) uerror( "illegal register declaration" );
-		else if( regvar >= MINRVAR && cisreg( type ) ) return( class );
+		else if( regvar >= MINRVAR ) return( class );
+		else if( blevel > 1 && nghostlocal > 0 &&
+			 cisreg( type ) ) {
+			/* reclaim a phantom slot for block-local reuse */
+			regvar++;
+			nghostlocal--;
+			return( class );
+		}
 		if( blevel == 1 ) return( PARAM );
 		else return( AUTO );
 

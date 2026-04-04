@@ -33,6 +33,9 @@ int	autooff,	/* the next unused automatic offset */
 	strucoff;	/*  the next structure offset position */
 int	regvar;		/* the next free register for register variables */
 int	minrvar;	/* the smallest that regvar gets witing a function */
+int	nregparam;	/* number of register parameters */
+int	nghostregparam;	/* ghost register char/short parameters */
+int	nghostlocal;	/* ghost register char/short locals (reclaimable) */
 OFFSZ	inoff;		/* offset of external element being initialized */
 int	brkflag = 0;	/* complain about break statements not reached */
 

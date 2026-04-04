@@ -204,9 +204,12 @@ bfcode( a, n ) int a[]; {
 			p->sclass = PARAM;  /* forget that it is a register */
 			p->offset = NOOFFSET;
 			oalloc( p, &off );
-/*tbl*/		printf( "	%s	%d(ap),r%d\n", toreg(p->stype), p->offset/SZCHAR, temp );
-			p->offset = temp;  /* remember register number */
-			p->sclass = REGISTER;   /* remember that it is a register */
+			if( cisreg( p->stype ) ){
+/*tbl*/			printf( "	%s	%d(ap),r%d\n", toreg(p->stype), p->offset/SZCHAR, temp );
+				p->offset = temp;  /* remember register number */
+				p->sclass = REGISTER;
+			}
+			/* else: ghost register - mask allocated, stays PARAM */
 			}
 		else if( p->stype == STRTY || p->stype == UNIONTY ) {
 			p->offset = NOOFFSET;
@@ -224,9 +227,14 @@ bfcode( a, n ) int a[]; {
 bccode(){ /* called just before the first executable statment */
 		/* by now, the automatics and register variables are allocated */
 	SETOFF( autooff, SZINT );
-	/* set aside store area offset */
-	p2bbeg( autooff, regvar );
-	reg_use = (reg_use > regvar ? regvar : reg_use);
+	/* local ghost slots consumed in declaration order via regvar;
+	   parameter ghost slots deferred via nghostregparam */
+	{ extern int nghostregparam;
+	  int effregvar = regvar - nghostregparam;
+	  if( effregvar < MINRVAR - 1 ) effregvar = MINRVAR - 1;
+	  p2bbeg( autooff, effregvar );
+	  reg_use = (reg_use > effregvar ? effregvar : reg_use);
+	}
 	}
 
 ejobcode( flag ){
