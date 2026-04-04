@@ -647,7 +647,11 @@ register struct node *p;
 			flow=r;
 		}
 	}
-	if (0<=(r=flow)) {olduse=uses[r]; uses[r]=0; *(short *)(regs[r])=0;}
+	if (0<=(r=flow)) {
+		olduse=uses[r];
+		uses[r]=0;
+		regs[r][0]=regs[r][1]=0;
+	}
 		/* these two are here, rather than in bmove(),
 		/* because I decided that it was better to go for 3-address code
 		/* (save time) rather than fancy jbxx (save 1 byte)
@@ -1000,8 +1004,12 @@ clearuse() {
 
 clearreg() {
 	register char **i;
-	for (i=regs+NREG; i>regs;) **--i=0;
-	conloc[0] = 0; ccloc[0] = 0;
+	for (i=regs; i<regs+NREG; ++i) {
+		**i = 0;
+		*(*i+1) = 0;
+	}
+	conloc[0] = 0;
+	ccloc[0] = 0;
 }
 
 savereg(ai, s, type)
@@ -1141,8 +1149,12 @@ char *ap;
 	 || *(p2-2)=='+') {
 		while (*p1 && *p1++!='r');
 		if (isdigit(*p1++))
-			if (isdigit(*p1)) *(short *)(regs[10+*p1-'0'])=0;
-			else *(short *)(regs[*--p1-'0'])=0;
+			if (isdigit(*p1))
+				regs[10+*p1-'0'][0] = regs[10+*p1-'0'][1] = 0;
+			else {
+				--p1;
+				regs[*p1-'0'][0] = regs[*p1-'0'][1] = 0;
+			}
 		return(1);
 	}
 	return(0);
