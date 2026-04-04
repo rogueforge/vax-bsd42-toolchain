@@ -268,11 +268,18 @@ offstar( p ) register NODE *p; {
 			return;
 		}
 		if( p->in.type == (PTR|CHAR) || p->in.type == (PTR|UCHAR) ) {
-			if( p->in.left->in.op!=REG || tlen(p->in.left)!=sizeof(int) ) {
+			/* for byte indexing, one operand must be REG;
+			   the other can be REG or ICON/NAME (for absolute
+			   indexed addressing like _arr[r0]) */
+			int lok = p->in.left->in.op==REG && tlen(p->in.left)==sizeof(int);
+			int rok = p->in.right->in.op==REG && tlen(p->in.right)==sizeof(int);
+			int laddr = p->in.left->in.op==ICON && p->in.left->in.name[0]!='\0';
+			int raddr = p->in.right->in.op==ICON && p->in.right->in.name[0]!='\0';
+			if( !lok && !laddr ) {
 				order( p->in.left, INTAREG|INAREG );
 				return;
 			}
-			else if( p->in.right->in.op!=REG || tlen(p->in.right)!=sizeof(int) ) {
+			else if( !rok && !raddr ) {
 				order(p->in.right, INTAREG|INAREG);
 				return;
 			}
