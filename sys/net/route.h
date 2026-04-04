@@ -1,10 +1,16 @@
-/*	route.h	6.1	83/07/29	*/
+/*
+ * Copyright (c) 1980, 1986 Regents of the University of California.
+ * All rights reserved.  The Berkeley software License Agreement
+ * specifies the terms and conditions for redistribution.
+ *
+ *	@(#)route.h	7.1 (Berkeley) 6/4/86
+ */
 
 /*
  * Kernel resident routing tables.
  * 
- * The routing tables are initialized at boot time by
- * making entries for all directly connected interfaces.
+ * The routing tables are initialized when interface addresses
+ * are set by making entries for all directly connected interfaces.
  */
 
 /*
@@ -15,9 +21,6 @@
 struct route {
 	struct	rtentry *ro_rt;
 	struct	sockaddr ro_dst;
-#ifdef notdef
-	caddr_t	ro_pcb;			/* not used yet */
-#endif
 };
 
 /*
@@ -41,6 +44,7 @@ struct rtentry {
 #define	RTF_UP		0x1		/* route useable */
 #define	RTF_GATEWAY	0x2		/* destination is a gateway */
 #define	RTF_HOST	0x4		/* host entry (net otherwise) */
+#define	RTF_DYNAMIC	0x10		/* created dynamically (by redirect) */
 
 /*
  * Routing statistics.
@@ -60,7 +64,16 @@ struct	rtstat {
 	else \
 		(rt)->rt_refcnt--;
 
-#define	RTHASHSIZ	7
+#ifdef	GATEWAY
+#define	RTHASHSIZ	64
+#else
+#define	RTHASHSIZ	8
+#endif
+#if	(RTHASHSIZ & (RTHASHSIZ - 1)) == 0
+#define RTHASHMOD(h)	((h) & (RTHASHSIZ - 1))
+#else
+#define RTHASHMOD(h)	((h) % RTHASHSIZ)
+#endif
 struct	mbuf *rthost[RTHASHSIZ];
 struct	mbuf *rtnet[RTHASHSIZ];
 struct	rtstat	rtstat;

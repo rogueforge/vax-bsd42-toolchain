@@ -1,11 +1,16 @@
-/*	systm.h	6.1	83/07/29	*/
+/*
+ * Copyright (c) 1982, 1986 Regents of the University of California.
+ * All rights reserved.  The Berkeley software License Agreement
+ * specifies the terms and conditions for redistribution.
+ *
+ *	@(#)systm.h	7.1 (Berkeley) 6/4/86
+ */
 
 /*
  * Random set of variables
  * used by more than one
  * routine.
  */
-int	hand;			/* current index into coremap used by daemon */
 extern	char version[];		/* system version */
 
 /*
@@ -53,10 +58,7 @@ extern	int szicode;		/* its size */
 
 daddr_t	bmap();
 caddr_t	calloc();
-unsigned max();
-unsigned min();
 int	memall();
-int	uchar(), schar();
 int	vmemall();
 caddr_t	wmemall();
 swblk_t	vtod();
@@ -81,5 +83,3 @@ extern	char vmmap[];		/* poor name! */
 /* casts to keep lint happy */
 #define	insque(q,p)	_insque((caddr_t)q,(caddr_t)p)
 #define	remque(q)	_remque((caddr_t)q)
-#define	queue(q,p)	_queue((caddr_t)q,(caddr_t)p)
-#define	dequeue(q)	_dequeue((caddr_t)q)

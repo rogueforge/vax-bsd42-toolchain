@@ -1,4 +1,10 @@
-/*	inode.h	6.1	83/07/29	*/
+/*
+ * Copyright (c) 1982, 1986 Regents of the University of California.
+ * All rights reserved.  The Berkeley software License Agreement
+ * specifies the terms and conditions for redistribution.
+ *
+ *	@(#)inode.h	7.1 (Berkeley) 6/4/86
+ */
 
 /*
  * The I node is the focus of all file activity in UNIX.
@@ -19,8 +25,10 @@ struct inode {
 	u_short	i_shlockc;	/* count of shared locks on inode */
 	u_short	i_exlockc;	/* count of exclusive locks on inode */
 	ino_t	i_number;	/* i number, 1-to-1 with device address */
+	long	i_id;		/* unique identifier */
 	struct	fs *i_fs;	/* file sys associated with this inode */
 	struct	dquot *i_dquot;	/* quota structure controlling this file */
+	struct	text *i_text;	/* text entry, if any (should be region) */
 	union {
 		daddr_t	if_lastr;	/* last read (read-ahead) */
 		struct	socket *is_socket;
@@ -33,8 +41,8 @@ struct inode {
 	{
 		u_short	ic_mode;	/*  0: mode and type of file */
 		short	ic_nlink;	/*  2: number of links to file */
-		short	ic_uid;		/*  4: owner's user id */
-		short	ic_gid;		/*  6: owner's group id */
+		uid_t	ic_uid;		/*  4: owner's user id */
+		gid_t	ic_gid;		/*  6: owner's group id */
 		quad	ic_size;	/*  8: number of bytes in file */
 		time_t	ic_atime;	/* 16: time last accessed */
 		long	ic_atspare;
@@ -96,9 +104,20 @@ struct dinode {
 #define	di_blocks	di_ic.ic_blocks
 
 #ifdef KERNEL
+/*
+ * Invalidate an inode. Used by the namei cache to detect stale
+ * information. At an absurd rate of 100 calls/second, the inode
+ * table invalidation should only occur once every 16 months.
+ */
+#define cacheinval(ip)	\
+	(ip)->i_id = ++nextinodeid; \
+	if (nextinodeid == 0) \
+		cacheinvalall();
+
 struct inode *inode;		/* the inode table itself */
 struct inode *inodeNINODE;	/* the end of the inode table */
 int	ninode;			/* number of slots in the table */
+long	nextinodeid;		/* unique id generator */
 
 struct	inode *rootdir;			/* pointer to inode of root directory */
 
@@ -125,6 +144,8 @@ ino_t	dirpref();
 #define	ISHLOCK		0x80		/* file has shared lock */
 #define	IEXLOCK		0x100		/* file has exclusive lock */
 #define	ILWAIT		0x200		/* someone waiting on file lock */
+#define	IMOD		0x400		/* inode has been modified */
+#define	IRENAME		0x800		/* inode is being renamed */
 
 /* modes */
 #define	IFMT		0170000		/* type of file */
@@ -159,6 +180,19 @@ ino_t	dirpref();
 }
 
 #define	IUPDAT(ip, t1, t2, waitfor) { \
-	if (ip->i_flag&(IUPD|IACC|ICHG)) \
+	if (ip->i_flag&(IUPD|IACC|ICHG|IMOD)) \
 		iupdat(ip, t1, t2, waitfor); \
+}
+
+#define	ITIMES(ip, t1, t2) { \
+	if ((ip)->i_flag&(IUPD|IACC|ICHG)) { \
+		(ip)->i_flag |= IMOD; \
+		if ((ip)->i_flag&IACC) \
+			(ip)->i_atime = (t1)->tv_sec; \
+		if ((ip)->i_flag&IUPD) \
+			(ip)->i_mtime = (t2)->tv_sec; \
+		if ((ip)->i_flag&ICHG) \
+			(ip)->i_ctime = time.tv_sec; \
+		(ip)->i_flag &= ~(IACC|IUPD|ICHG); \
+	} \
 }

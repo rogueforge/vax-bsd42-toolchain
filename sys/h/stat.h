@@ -1,4 +1,10 @@
-/*	stat.h	6.1	83/07/29	*/
+/*
+ * Copyright (c) 1982, 1986 Regents of the University of California.
+ * All rights reserved.  The Berkeley software License Agreement
+ * specifies the terms and conditions for redistribution.
+ *
+ *	@(#)stat.h	7.1 (Berkeley) 6/4/86
+ */
 
 struct	stat
 {
@@ -6,8 +12,8 @@ struct	stat
 	ino_t	st_ino;
 	unsigned short st_mode;
 	short	st_nlink;
-	short	st_uid;
-	short	st_gid;
+	uid_t	st_uid;
+	gid_t	st_gid;
 	dev_t	st_rdev;
 	off_t	st_size;
 	time_t	st_atime;

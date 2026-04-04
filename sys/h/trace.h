@@ -1,7 +1,13 @@
-/*	trace.h	6.1	83/07/29	*/
+/*
+ * Copyright (c) 1982, 1986 Regents of the University of California.
+ * All rights reserved.  The Berkeley software License Agreement
+ * specifies the terms and conditions for redistribution.
+ *
+ *	@(#)trace.h	7.1 (Berkeley) 6/4/86
+ */
 
 /*
- * File system buffer tracing points; all trace <dev, bn>
+ * File system buffer tracing points; all trace <pack(dev, size), bn>
  */
 #define	TR_BREADHIT	0	/* buffer read found in cache */
 #define	TR_BREADMISS	1	/* buffer read not in cache */
@@ -11,6 +17,7 @@
 #define	TR_XFODMISS	5	/* exe fod read */
 #define	TR_XFODHIT	6	/* exe fod read */
 #define	TR_BRELSE	7	/* brelse */
+#define	TR_BREALLOC	8	/* expand/contract a buffer */
 
 /*
  * Memory allocator trace points; all trace the amount of memory involved
@@ -44,7 +51,7 @@
 /*
  * Miscellaneous
  */
-#define	TR_STAMP	50	/* user said vtrace(VTR_STAMP, value); */
+#define	TR_STAMP	45	/* user said vtrace(VTR_STAMP, value); */
 
 /*
  * This defines the size of the trace flags array.
@@ -71,6 +78,7 @@ struct	proc *traceproc;
 int	tracebuf[TRCSIZ];
 unsigned tracex;
 int	tracewhich;
+#define	pack(a,b)	((a)<<16)|(b)
 #define	trace(a,b,c)	if (traceflags[a]) trace1(a,b,c)
 #else
 #define	trace(a,b,b)	;

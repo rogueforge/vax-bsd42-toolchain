@@ -1,4 +1,10 @@
-/*	in_pcb.h	6.1	83/07/29	*/
+/*
+ * Copyright (c) 1982, 1986 Regents of the University of California.
+ * All rights reserved.  The Berkeley software License Agreement
+ * specifies the terms and conditions for redistribution.
+ *
+ *	@(#)in_pcb.h	7.1 (Berkeley) 6/5/86
+ */
 
 /*
  * Common structure pcb for internet protocol implementation.
@@ -19,6 +25,7 @@ struct inpcb {
 	struct	socket *inp_socket;	/* back pointer to socket */
 	caddr_t	inp_ppcb;		/* pointer to per-protocol pcb */
 	struct	route inp_route;	/* placeholder for routing entry */
+	struct	mbuf *inp_options;	/* IP options */
 };
 
 #define	INPLOOKUP_WILDCARD	1

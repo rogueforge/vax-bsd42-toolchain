@@ -1,11 +1,17 @@
-/*	dmap.h	6.1	83/07/29	*/
+/*
+ * Copyright (c) 1982, 1986 Regents of the University of California.
+ * All rights reserved.  The Berkeley software License Agreement
+ * specifies the terms and conditions for redistribution.
+ *
+ *	@(#)dmap.h	7.1 (Berkeley) 6/4/86
+ */
 
 /*
  * Definitions for the mapping of vitual swap
  * space to the physical swap area - the disk map.
  */
 
-#define	NDMAP 		16	/* size of the swap area map */
+#define	NDMAP 		38	/* size of the swap area map */
 
 struct	dmap
 {

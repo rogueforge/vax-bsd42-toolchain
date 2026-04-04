@@ -1,11 +1,16 @@
-/*	in_systm.h	6.1	83/07/29	*/
+/*
+ * Copyright (c) 1982, 1986 Regents of the University of California.
+ * All rights reserved.  The Berkeley software License Agreement
+ * specifies the terms and conditions for redistribution.
+ *
+ *	@(#)in_systm.h	7.1 (Berkeley) 6/5/86
+ */
 
 /*
  * Miscellaneous internetwork
  * definitions for kernel.
  */
 
-#ifndef LOCORE
 /*
  * Network types.
  *
@@ -18,10 +23,7 @@ typedef u_short n_short;		/* short as received from the net */
 typedef u_long	n_long;			/* long as received from the net */
 
 typedef	u_long	n_time;			/* ms since 00:00 GMT, byte rev */
-#endif
 
-#ifndef LOCORE
 #ifdef KERNEL
 n_time	iptime();
-#endif
 #endif

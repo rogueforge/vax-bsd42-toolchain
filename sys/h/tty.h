@@ -1,8 +1,14 @@
-/*	tty.h	6.1	83/07/29	*/
+/*
+ * Copyright (c) 1982, 1986 Regents of the University of California.
+ * All rights reserved.  The Berkeley software License Agreement
+ * specifies the terms and conditions for redistribution.
+ *
+ *	@(#)tty.h	7.1 (Berkeley) 6/4/86
+ */
 
 #ifdef KERNEL
-#include "../h/ttychars.h"
-#include "../h/ttydev.h"
+#include "ttychars.h"
+#include "ttydev.h"
 #else
 #include <sys/ttychars.h>
 #include <sys/ttydev.h>
@@ -62,6 +68,7 @@ struct tty {
 	char	t_ispeed, t_ospeed;	/* device */
 	char	t_rocount, t_rocol;	/* tty */
 	struct	ttychars t_chars;	/* tty */
+	struct	winsize t_winsize;	/* window size */
 /* be careful of tchars & co. */
 #define	t_erase		t_chars.tc_erase
 #define	t_kill		t_chars.tc_kill

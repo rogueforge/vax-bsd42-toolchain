@@ -1,4 +1,10 @@
-/*	proc.h	6.1	83/07/29	*/
+/*
+ * Copyright (c) 1982, 1986 Regents of the University of California.
+ * All rights reserved.  The Berkeley software License Agreement
+ * specifies the terms and conditions for redistribution.
+ *
+ *	@(#)proc.h	7.1 (Berkeley) 6/4/86
+ */
 
 /*
  * One structure allocated per active
@@ -11,6 +17,8 @@
 struct	proc {
 	struct	proc *p_link;	/* linked list of running processes */
 	struct	proc *p_rlink;
+	struct	proc *p_nxt;	/* linked list of allocated proc slots */
+	struct	proc **p_prev;		/* also zombies, and free proc's */
 	struct	pte *p_addr;	/* u-area kernel map address */
 	char	p_usrpri;	/* user-priority based on p_cpu and p_nice */
 	char	p_pri;		/* priority, negative is high */
@@ -25,7 +33,7 @@ struct	proc {
 	int	p_sigignore;	/* signals being ignored */
 	int	p_sigcatch;	/* signals being caught by user */
 	int	p_flag;
-	short	p_uid;		/* user id, used to direct tty signals */
+	uid_t	p_uid;		/* user id, used to direct tty signals */
 	short	p_pgrp;		/* name of process group leader */
 	short	p_pid;		/* unique process id */
 	short	p_ppid;		/* process id of parent */
@@ -56,13 +64,15 @@ struct	proc {
 	struct	quota *p_quota;	/* quotas for this process */
 };
 
-#define	PIDHSZ		63
-#define	PIDHASH(pid)	((pid) % PIDHSZ)
+#define	PIDHSZ		64
+#define	PIDHASH(pid)	((pid) & (PIDHSZ - 1))
 
 #ifdef KERNEL
 short	pidhash[PIDHSZ];
 struct	proc *pfind();
 struct	proc *proc, *procNPROC;	/* the proc table itself */
+struct	proc *freeproc, *zombproc, *allproc;
+			/* lists of procs in various states */
 int	nproc;
 
 #define	NQS	32		/* 32 run queues */

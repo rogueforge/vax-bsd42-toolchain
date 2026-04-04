@@ -1,4 +1,10 @@
-/*	scb.h	6.1	83/08/01	*/
+/*
+ * Copyright (c) 1982, 1986 Regents of the University of California.
+ * All rights reserved.  The Berkeley software License Agreement
+ * specifies the terms and conditions for redistribution.
+ *
+ *	@(#)scb.h	7.1 (Berkeley) 6/5/86
+ */
 
 /*
  * VAX System control block layout

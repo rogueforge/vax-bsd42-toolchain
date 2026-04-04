@@ -1,4 +1,10 @@
-/*	rsp.h	6.1	83/07/29	*/
+/*
+ * Copyright (c) 1982, 1986 Regents of the University of California.
+ * All rights reserved.  The Berkeley software License Agreement
+ * specifies the terms and conditions for redistribution.
+ *
+ *	@(#)rsp.h	7.1 (Berkeley) 6/5/86
+ */
 
 /*
  * TU58 transfer protocol constants and data structures

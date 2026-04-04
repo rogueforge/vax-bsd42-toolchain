@@ -1,4 +1,10 @@
-/*	buf.h	6.1	83/07/29	*/
+/*
+ * Copyright (c) 1982, 1986 Regents of the University of California.
+ * All rights reserved.  The Berkeley software License Agreement
+ * specifies the terms and conditions for redistribution.
+ *
+ *	@(#)buf.h	7.1 (Berkeley) 6/4/86
+ */
 
 /*
  * The header for buffers in the buffer pool and otherwise used
@@ -68,10 +74,15 @@ struct buf
 #define	BQ_EMPTY	3		/* buffer headers with no memory */
 
 #ifdef	KERNEL
-#define	BUFHSZ	63
+#define	BUFHSZ	512
 #define RND	(MAXBSIZE/DEV_BSIZE)
+#if	((BUFHSZ&(BUFHSZ-1)) == 0)
+#define	BUFHASH(dev, dblkno)	\
+	((struct buf *)&bufhash[((int)(dev)+(((int)(dblkno))/RND))&(BUFHSZ-1)])
+#else
 #define	BUFHASH(dev, dblkno)	\
 	((struct buf *)&bufhash[((int)(dev)+(((int)(dblkno))/RND)) % BUFHSZ])
+#endif
 
 struct	buf *buf;		/* the buffer pool itself */
 char	*buffers;
@@ -161,7 +172,7 @@ unsigned minphys();
  * mark it as being use (B_BUSY) by a device.
  */
 #define	notavail(bp) { \
-	int x = spl6(); \
+	int x = splbio(); \
 	bremfree(bp); \
 	(bp)->b_flags |= B_BUSY; \
 	splx(x); \
@@ -174,6 +185,6 @@ unsigned minphys();
  * Zero out a buffer's data portion.
  */
 #define	clrbuf(bp) { \
-	blkclr(bp->b_un.b_addr, bp->b_bcount); \
-	bp->b_resid = 0; \
+	blkclr((bp)->b_un.b_addr, (unsigned)(bp)->b_bcount); \
+	(bp)->b_resid = 0; \
 }

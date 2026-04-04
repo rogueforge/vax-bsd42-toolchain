@@ -1,4 +1,10 @@
-/*	socket.h	6.1	83/07/29	*/
+/*
+ * Copyright (c) 1982,1985, 1986 Regents of the University of California.
+ * All rights reserved.  The Berkeley software License Agreement
+ * specifies the terms and conditions for redistribution.
+ *
+ *	@(#)socket.h	7.1 (Berkeley) 6/4/86
+ */
 
 /*
  * Definitions related to sockets: types, address families, options.
@@ -16,15 +22,40 @@
 /*
  * Option flags per-socket.
  */
-#define	SO_DEBUG	0x01		/* turn on debugging info recording */
-#define	SO_ACCEPTCONN	0x02		/* socket has had listen() */
-#define	SO_REUSEADDR	0x04		/* allow local address reuse */
-#define	SO_KEEPALIVE	0x08		/* keep connections alive */
-#define	SO_DONTROUTE	0x10		/* just use interface addresses */
-				/* 0x20 was SO_NEWFDONCONN */
-#define	SO_USELOOPBACK	0x40		/* bypass hardware when possible */
-#define	SO_LINGER	0x80		/* linger on close if data present */
-#define	SO_DONTLINGER	(~SO_LINGER)	/* ~SO_LINGER */
+#define	SO_DEBUG	0x0001		/* turn on debugging info recording */
+#define	SO_ACCEPTCONN	0x0002		/* socket has had listen() */
+#define	SO_REUSEADDR	0x0004		/* allow local address reuse */
+#define	SO_KEEPALIVE	0x0008		/* keep connections alive */
+#define	SO_DONTROUTE	0x0010		/* just use interface addresses */
+#define	SO_BROADCAST	0x0020		/* permit sending of broadcast msgs */
+#define	SO_USELOOPBACK	0x0040		/* bypass hardware when possible */
+#define	SO_LINGER	0x0080		/* linger on close if data present */
+#define	SO_OOBINLINE	0x0100		/* leave received OOB data in line */
+
+/*
+ * Additional options, not kept in so_options.
+ */
+#define SO_SNDBUF	0x1001		/* send buffer size */
+#define SO_RCVBUF	0x1002		/* receive buffer size */
+#define SO_SNDLOWAT	0x1003		/* send low-water mark */
+#define SO_RCVLOWAT	0x1004		/* receive low-water mark */
+#define SO_SNDTIMEO	0x1005		/* send timeout */
+#define SO_RCVTIMEO	0x1006		/* receive timeout */
+#define	SO_ERROR	0x1007		/* get error status and clear */
+#define	SO_TYPE		0x1008		/* get socket type */
+
+/*
+ * Structure used for manipulating linger option.
+ */
+struct	linger {
+	int	l_onoff;		/* option on/off */
+	int	l_linger;		/* linger time */
+};
+
+/*
+ * Level number for (get/set)sockopt() to apply to socket itself.
+ */
+#define	SOL_SOCKET	0xffff		/* options for socket level */
 
 /*
  * Address families.
@@ -41,8 +72,13 @@
 #define	AF_DATAKIT	9		/* datakit protocols */
 #define	AF_CCITT	10		/* CCITT protocols, X.25 etc */
 #define	AF_SNA		11		/* IBM SNA */
+#define AF_DECnet	12		/* DECnet */
+#define AF_DLI		13		/* Direct data link interface */
+#define AF_LAT		14		/* LAT */
+#define	AF_HYLINK	15		/* NSC Hyperchannel */
+#define	AF_APPLETALK	16		/* Apple Talk */
 
-#define	AF_MAX		12
+#define	AF_MAX		17
 
 /*
  * Structure used by kernel to store most
@@ -77,13 +113,13 @@ struct sockproto {
 #define	PF_DATAKIT	AF_DATAKIT
 #define	PF_CCITT	AF_CCITT
 #define	PF_SNA		AF_SNA
+#define PF_DECnet	AF_DECnet
+#define PF_DLI		AF_DLI
+#define PF_LAT		AF_LAT
+#define	PF_HYLINK	AF_HYLINK
+#define	PF_APPLETALK	AF_APPLETALK
 
-#define	PF_MAX		12
-
-/*
- * Level number for (get/set)sockopt() to apply to socket itself.
- */
-#define	SOL_SOCKET	0xffff		/* options for socket level */
+#define	PF_MAX		AF_MAX
 
 /*
  * Maximum queue length specifiable by listen.

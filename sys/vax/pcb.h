@@ -1,4 +1,10 @@
-/*	pcb.h	6.1	83/07/29	*/
+/*
+ * Copyright (c) 1982, 1986 Regents of the University of California.
+ * All rights reserved.  The Berkeley software License Agreement
+ * specifies the terms and conditions for redistribution.
+ *
+ *	@(#)pcb.h	7.1 (Berkeley) 6/5/86
+ */
 
 /*
  * VAX process control block
@@ -38,7 +44,7 @@ struct pcb
 	int	pcb_szpt; 	/* number of pages of user page table */
 	int	pcb_cmap2;
 	int	*pcb_sswap;
-	int	pcb_sigc[4];
+	int	pcb_sigc[5];
 };
 
 #define	AST_NONE	0x04000000	/* ast level */
@@ -52,12 +58,10 @@ struct pcb
 
 #define	aston() \
 	{ \
-		u.u_pcb.pcb_p0lr = (u.u_pcb.pcb_p0lr &~ AST_CLR) | AST_USER; \
 		mtpr(ASTLVL, ASTLVL_USER); \
 	}
 
 #define	astoff() \
 	{ \
-		u.u_pcb.pcb_p0lr = (u.u_pcb.pcb_p0lr &~ AST_CLR) | AST_NONE; \
 		mtpr(ASTLVL, ASTLVL_NONE); \
 	}

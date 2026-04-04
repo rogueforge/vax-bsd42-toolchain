@@ -1,4 +1,10 @@
-/*	signal.h	6.1	83/08/14	*/
+/*
+ * Copyright (c) 1982, 1986 Regents of the University of California.
+ * All rights reserved.  The Berkeley software License Agreement
+ * specifies the terms and conditions for redistribution.
+ *
+ *	@(#)signal.h	7.1 (Berkeley) 6/4/86
+ */
 
 #ifndef	NSIG
 #define NSIG	32
@@ -13,6 +19,7 @@
 /* CHME, CHMS, CHMU are not yet given back to users reasonably */
 #define	SIGTRAP	5	/* trace trap (not reset when caught) */
 #define	SIGIOT	6	/* IOT instruction */
+#define	SIGABRT	SIGIOT	/* compatibility */
 #define	SIGEMT	7	/* EMT instruction */
 #define	SIGFPE	8	/* floating point exception */
 #define	    FPE_INTOVF_TRAP	0x1	/* integer overflow */
@@ -37,6 +44,7 @@
 #define	SIGTSTP	18	/* stop signal from tty */
 #define	SIGCONT	19	/* continue a stopped process */
 #define	SIGCHLD	20	/* to parent on child stop or exit */
+#define	SIGCLD	SIGCHLD	/* compatibility */
 #define	SIGTTIN	21	/* to readers pgrp upon background tty read */
 #define	SIGTTOU	22	/* like TTIN for output if (tp->t_local&LTOSTOP) */
 #define	SIGIO	23	/* input/output possible signal */
@@ -44,6 +52,9 @@
 #define	SIGXFSZ	25	/* exceeded file size limit */
 #define	SIGVTALRM 26	/* virtual time alarm */
 #define	SIGPROF	27	/* profiling time alarm */
+#define SIGWINCH 28	/* window size changes */
+#define SIGUSR1 30	/* user defined signal 1 */
+#define SIGUSR2 31	/* user defined signal 2 */
 
 #ifndef KERNEL
 int	(*signal())();
@@ -55,8 +66,11 @@ int	(*signal())();
 struct	sigvec {
 	int	(*sv_handler)();	/* signal handler */
 	int	sv_mask;		/* signal mask to apply */
-	int	sv_onstack;		/* if non-zero, take on signal stack */
+	int	sv_flags;		/* see signal options below */
 };
+#define SV_ONSTACK	0x0001	/* take signal on signal stack */
+#define SV_INTERRUPT	0x0002	/* do not restart system on signal return */
+#define sv_onstack sv_flags	/* isn't compatibility wonderful! */
 
 /*
  * Structure used in sigstack call.
@@ -77,7 +91,9 @@ struct	sigcontext {
 	int	sc_onstack;		/* sigstack state to restore */
 	int	sc_mask;		/* signal mask to restore */
 	int	sc_sp;			/* sp to restore */
-	int	sc_pc;			/* pc to retore */
+	int	sc_fp;			/* fp to restore */
+	int	sc_ap;			/* ap to restore */
+	int	sc_pc;			/* pc to restore */
 	int	sc_ps;			/* psl to restore */
 };
 
@@ -90,3 +106,9 @@ struct	sigcontext {
 #define	SIG_HOLD	(int (*)())3
 #endif
 #endif
+
+/*
+ * Macro for converting signal number to a mask suitable for
+ * sigblock().
+ */
+#define sigmask(m)	(1 << ((m)-1))

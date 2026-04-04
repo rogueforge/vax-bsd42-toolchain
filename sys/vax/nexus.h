@@ -1,4 +1,10 @@
-/*	nexus.h	6.1	83/08/01	*/
+/*
+ * Copyright (c) 1982, 1986 Regents of the University of California.
+ * All rights reserved.  The Berkeley software License Agreement
+ * specifies the terms and conditions for redistribution.
+ *
+ *	@(#)nexus.h	7.1 (Berkeley) 6/5/86
+ */
 
 /*
  * Information about nexus's.
@@ -9,21 +15,35 @@
  * At boot time the system looks through the array of available
  * slots and finds the interconnects for the machine.
  */
+#define	NNEXSBI		16
+#if VAX8600
+#define	NNEX8600	NNEXSBI
+#define	NEXA8600	((struct nexus *)(0x20000000))
+#define	NEXB8600	((struct nexus *)(0x22000000))
+#endif
 #if VAX780
-#define	NNEX780	16
+#define	NNEX780	NNEXSBI
 #define	NEX780	((struct nexus *)0x20000000)
 #endif
 #if VAX750
-#define	NNEX750	16
+#define	NNEX750	NNEXSBI
 #define	NEX750	((struct nexus *)0xf20000)
 #endif
 #if VAX730
-#define	NNEX730	16
+#define	NNEX730	NNEXSBI
 #define	NEX730	((struct nexus *)0xf20000)
+#endif
+#if VAX630
+#define	NNEX630	1
+#define	NEX630	((struct nexus *)0x20088000)
 #endif
 #define	NEXSIZE	0x2000
 
-#define	MAXNNEXUS 16
+#if VAX8600
+#define	MAXNNEXUS (2 * NNEXSBI)
+#else 
+#define	MAXNNEXUS NNEXSBI
+#endif
 
 #ifndef LOCORE
 struct	nexus {
@@ -51,7 +71,7 @@ struct nexus nexus[MAXNNEXUS];
 #define	NEX_CFGFLT	(0xfc000000)
 
 #ifndef LOCORE
-#if VAX780
+#if defined(VAX780) || defined(VAX8600)
 #define	NEXFLT_BITS \
 "\20\40PARFLT\37WSQFLT\36URDFLT\35ISQFLT\34MXTFLT\33XMTFLT"
 #endif
@@ -90,3 +110,8 @@ struct nexus nexus[MAXNNEXUS];
 #define	NEX_MEM64U	0x6a		/* 64K chips, non-interleaved, upper */
 #define	NEX_MEM64UI	0x6b		/* 64K chips, ext-interleaved, upper */
 #define	NEX_MEM64I	0x6c		/* 64K chips, interleaved */
+#define	NEX_MEM256L	0x70		/* 256K chips, non-interleaved, lower */
+#define	NEX_MEM256LI	0x71		/* 256K chips, ext-interleaved, lower */
+#define	NEX_MEM256U	0x72		/* 256K chips, non-interleaved, upper */
+#define	NEX_MEM256UI	0x73		/* 256K chips, ext-interleaved, upper */
+#define	NEX_MEM256I	0x74		/* 256K chips, interleaved */

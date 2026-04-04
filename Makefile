@@ -164,21 +164,25 @@ pcc/stab.o:  pcc/stab.c;	${HOSTCC} -c ${PCCFLAGS} -o $@ pcc/stab.c
 # =====================================================================
 
 STD_HDRS = a.out.h ar.h assert.h ctype.h curses.h dbm.h \
-	   disktab.h dumprestor.h fcntl.h fstab.h grp.h \
-	   lastlog.h math.h mp.h mtab.h netdb.h nlist.h pwd.h ranlib.h \
-	   setjmp.h sgtty.h stab.h stdio.h strings.h \
-	   struct.h syscall.h sysexits.h syslog.h utmp.h varargs.h vfont.h
+	   disktab.h fcntl.h fstab.h grp.h \
+	   lastlog.h math.h memory.h mp.h mtab.h ndbm.h netdb.h \
+	   nlist.h pcc.h pwd.h ranlib.h resolv.h \
+	   setjmp.h sgtty.h stab.h stdio.h string.h strings.h \
+	   struct.h syscall.h sysexits.h time.h ttyent.h \
+	   utmp.h varargs.h vfont.h
 
 headers: dirs
-	mkdir -p ${INC}/arpa
+	mkdir -p ${INC}/arpa ${INC}/protocols
 	for f in ${STD_HDRS}; do cp include/$$f ${INC}/$$f; done
 	for f in include/arpa/*.[ih]; do cp $$f ${INC}/arpa/; done
+	for f in include/protocols/*.h; do cp $$f ${INC}/protocols/; done
 	rm -f ${INC}/errno.h  && ln -s sys/errno.h  ${INC}/errno.h
 	rm -f ${INC}/signal.h && ln -s sys/signal.h ${INC}/signal.h
+	rm -f ${INC}/syslog.h && ln -s sys/syslog.h ${INC}/syslog.h
 	rm -f ${INC}/machine  && ln -s ./vax        ${INC}/machine
 	rm -f ${INC}/frame.h  && ln -s machine/frame.h ${INC}/frame.h
 	rm -f ${INC}/sys && ln -s ../../sys/h ${INC}/sys
-	for d in net netimp netinet netpup stand vax vaxif vaxmba vaxuba; do \
+	for d in net netimp netinet netns stand vax vaxif vaxmba vaxuba; do \
 		rm -f ${INC}/$$d && ln -s ../../sys/$$d ${INC}/$$d; \
 	done
 
@@ -343,8 +347,9 @@ distclean: clean
 	rm -f ${LIB}/libcurses.a ${LIB}/libtermlib.a
 	rm -f rogue5.2/rogue
 	for f in ${STD_HDRS}; do rm -f ${INC}/$$f; done
-	rm -f ${INC}/arpa/ftp.h ${INC}/arpa/inet.h ${INC}/arpa/telnet.h ${INC}/arpa/tftp.h
-	rm -f ${INC}/errno.h ${INC}/signal.h ${INC}/frame.h ${INC}/machine ${INC}/sys
-	for d in net netimp netinet netpup stand vax vaxif vaxmba vaxuba; do \
+	rm -f ${INC}/arpa/ftp.h ${INC}/arpa/inet.h ${INC}/arpa/nameser.h ${INC}/arpa/telnet.h ${INC}/arpa/tftp.h
+	rm -f ${INC}/protocols/dumprestore.h ${INC}/protocols/routed.h ${INC}/protocols/rwhod.h ${INC}/protocols/talkd.h ${INC}/protocols/timed.h
+	rm -f ${INC}/errno.h ${INC}/signal.h ${INC}/syslog.h ${INC}/frame.h ${INC}/machine ${INC}/sys
+	for d in net netimp netinet netns stand vax vaxif vaxmba vaxuba; do \
 		rm -f ${INC}/$$d; \
 	done

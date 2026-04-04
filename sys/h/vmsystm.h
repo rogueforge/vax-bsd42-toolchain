@@ -1,4 +1,10 @@
-/*	vmsystm.h	6.1	83/07/29	*/
+/*
+ * Copyright (c) 1982, 1986 Regents of the University of California.
+ * All rights reserved.  The Berkeley software License Agreement
+ * specifies the terms and conditions for redistribution.
+ *
+ *	@(#)vmsystm.h	7.1 (Berkeley) 6/4/86
+ */
 
 /*
  * Miscellaneous virtual memory subsystem variables and structures.
@@ -20,6 +26,8 @@ int	lotsfree;		/* max free before clock freezes */
 int	minfree;		/* minimum free pages before swapping begins */
 int	desfree;		/* no of pages to try to keep free via daemon */
 int	saferss;		/* no pages not to steal; decays with slptime */
+int	slowscan;		/* slowest scan rate, clusters/second */
+int	fastscan;		/* fastest scan rate, clusters/second */
 #endif
 
 /*

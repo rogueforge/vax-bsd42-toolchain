@@ -1,4 +1,10 @@
-/*	mbavar.h	6.1	83/07/29	*/
+/*
+ * Copyright (c) 1982, 1986 Regents of the University of California.
+ * All rights reserved.  The Berkeley software License Agreement
+ * specifies the terms and conditions for redistribution.
+ *
+ *	@(#)mbavar.h	7.1 (Berkeley) 6/5/86
+ */
 
 /*
  * This file contains definitions related to the kernel structures
@@ -61,6 +67,8 @@ struct	mba_device {
 	struct	mba_hd *mi_hd;
 };
 
+#define	b_bdone	b_bufsize		/* redefinition for mi_tab XXX */
+
 /*
  * Tape formatter slaves are specified by
  * the following information which is used
@@ -108,6 +116,7 @@ struct mba_driver {
 #define	MBD_DONE	0		/* data transfer complete */
 #define	MBD_RETRY	1		/* error occurred, please retry */
 #define	MBD_RESTARTED	2		/* driver restarted i/o itself */
+#define	MBD_REPOSITION	3		/* driver started unit, not transfer */
 
 /*
  * Possible return values from non-data-transfer interrupt handling routines

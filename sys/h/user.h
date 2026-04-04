@@ -1,15 +1,23 @@
-/*	user.h	6.1	83/07/29	*/
+/*
+ * Copyright (c) 1982, 1986 Regents of the University of California.
+ * All rights reserved.  The Berkeley software License Agreement
+ * specifies the terms and conditions for redistribution.
+ *
+ *	@(#)user.h	7.1 (Berkeley) 6/4/86
+ */
 
 #ifdef KERNEL
 #include "../machine/pcb.h"
-#include "../h/dmap.h"
-#include "../h/time.h"
-#include "../h/resource.h"
+#include "dmap.h"
+#include "time.h"
+#include "resource.h"
+#include "namei.h"
 #else
 #include <machine/pcb.h>
 #include <sys/dmap.h>
 #include <sys/time.h>
 #include <sys/resource.h>
+#include <sys/namei.h>
 #endif
 
 /*
@@ -17,20 +25,18 @@
  * isn't needed in core when the process is swapped out.
  */
  
-#define	SHSIZE		32
-#define	MAXCOMLEN	16		/* <= MAXNAMLEN, >= sizeof(a_comm) */
+#define	MAXCOMLEN	16		/* <= MAXNAMLEN, >= sizeof(ac_comm) */
  
 struct	user {
 	struct	pcb u_pcb;
 	struct	proc *u_procp;		/* pointer to proc structure */
 	int	*u_ar0;			/* address of users saved R0 */
-	char	u_comm[MAXNAMLEN + 1];
+	char	u_comm[MAXCOMLEN + 1];
 
 /* syscall parameters, results and catches */
 	int	u_arg[8];		/* arguments to current system call */
 	int	*u_ap;			/* pointer to arglist */
 	label_t	u_qsave;		/* for non-local gotos on interrupts */
-	char	u_error;		/* return error code */
 	union {				/* syscall return values */
 		struct	{
 			int	R_val1;
@@ -41,14 +47,15 @@ struct	user {
 		off_t	r_off;
 		time_t	r_time;
 	} u_r;
+	char	u_error;		/* return error code */
 	char	u_eosys;		/* special action on end of syscall */
 
 /* 1.1 - processes and protection */
-	short	u_uid;			/* effective user id */
-	short	u_gid;			/* effective group id */
-	int	u_groups[NGROUPS];	/* groups, 0 terminated */
-	short	u_ruid;			/* real user id */
-	short	u_rgid;			/* real group id */
+	uid_t	u_uid;			/* effective user id */
+	uid_t	u_ruid;			/* real user id */
+	gid_t	u_gid;			/* effective group id */
+	gid_t	u_rgid;			/* real group id */
+	gid_t	u_groups[NGROUPS];	/* groups, 0 terminated */
 
 /* 1.2 - memory management */
 	size_t	u_tsize;		/* text size (clicks) */
@@ -66,6 +73,7 @@ struct	user {
 	int	(*u_signal[NSIG])();	/* disposition of signals */
 	int	u_sigmask[NSIG];	/* signals to be blocked */
 	int	u_sigonstack;		/* signals to take on sigstack */
+	int	u_sigintr;		/* signals that interrupt syscalls */
 	int	u_oldmask;		/* saved mask from before sigpause */
 	int	u_code;			/* ``code'' to trap */
 	struct	sigstack u_sigstack;	/* sp & on stack state variable */
@@ -75,6 +83,7 @@ struct	user {
 /* 1.4 - descriptor management */
 	struct	file *u_ofile[NOFILE];	/* file structures for open files */
 	char	u_pofile[NOFILE];	/* per-process flags of open files */
+	int	u_lastfile;		/* high-water mark of u_ofile */
 #define	UF_EXCLOSE 	0x1		/* auto-close on exec */
 #define	UF_MAPPED 	0x2		/* mapped from device */
 	struct	inode *u_cdir;		/* current directory */
@@ -88,61 +97,44 @@ struct	user {
 	struct	rusage u_cru;		/* sum of stats for reaped children */
 	struct	itimerval u_timer[3];
 	int	u_XXX[3];
-	time_t	u_start;
+	struct	timeval u_start;
 	short	u_acflag;
 
-/* 1.6 - resource controls */
-	struct	rlimit u_rlimit[RLIM_NLIMITS];
-	struct	quota *u_quota;		/* user's quota structure */
-	int	u_qflags;		/* per process quota flags */
-
-/* BEGIN TRASH */
-	char	u_segflg;		/* 0:user D; 1:system; 2:user I */
-	caddr_t	u_base;			/* base address for IO */
-	unsigned int u_count;		/* bytes remaining for IO */
-	off_t	u_offset;		/* offset in file for IO */
-	union {
-	   struct {			/* header of executable file */
-		int	Ux_mag;		/* magic number */
-		unsigned Ux_tsize;	/* text size */
-		unsigned Ux_dsize;	/* data size */
-		unsigned Ux_bsize;	/* bss size */
-		unsigned Ux_ssize;	/* symbol table size */
-		unsigned Ux_entloc;	/* entry location */
-		unsigned Ux_unused;
-		unsigned Ux_relflg;
-	   } Ux_A;
-	   char ux_shell[SHSIZE];	/* #! and name of interpreter */
-	} u_exdata;
-#define	ux_mag		Ux_A.Ux_mag
-#define	ux_tsize	Ux_A.Ux_tsize
-#define	ux_dsize	Ux_A.Ux_dsize
-#define	ux_bsize	Ux_A.Ux_bsize
-#define	ux_ssize	Ux_A.Ux_ssize
-#define	ux_entloc	Ux_A.Ux_entloc
-#define	ux_unused	Ux_A.Ux_unused
-#define	ux_relflg	Ux_A.Ux_relflg
-	caddr_t	u_dirp;			/* pathname pointer */
-	struct	direct u_dent;		/* current directory entry */
-	struct	inode *u_pdir;		/* inode of parent directory of dirp */
-/* END TRASH */
 	struct uprof {			/* profile arguments */
 		short	*pr_base;	/* buffer base */
 		unsigned pr_size;	/* buffer size */
 		unsigned pr_off;	/* pc offset */
 		unsigned pr_scale;	/* pc scaling */
 	} u_prof;
+
+/* 1.6 - resource controls */
+	struct	rlimit u_rlimit[RLIM_NLIMITS];
+	struct	quota *u_quota;		/* user's quota structure */
+	int	u_qflags;		/* per process quota flags */
+
+/* namei & co. */
+	struct nameicache {		/* last successful directory search */
+		int nc_prevoffset;	/* offset at which last entry found */
+		ino_t nc_inumber;	/* inum of cached directory */
+		dev_t nc_dev;		/* dev of cached directory */
+		time_t nc_time;		/* time stamp for cache entry */
+	} u_ncache;
+	struct	nameidata u_nd;
+
 	int	u_stack[1];
 };
 
 /* u_eosys values */
-#define	JUSTRETURN	0
-#define	RESTARTSYS	1
-#define	SIMULATERTI	2
-#define	REALLYRETURN	3
+#define	JUSTRETURN	1
+#define	RESTARTSYS	2
+#define NORMALRETURN	3
 
 /* u_error codes */
+#ifdef KERNEL
+#include "errno.h"
+#else
 #include <errno.h>
+#endif
 
 #ifdef KERNEL
 extern	struct user u;

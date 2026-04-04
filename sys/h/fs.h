@@ -1,4 +1,10 @@
-/*	fs.h	6.1	83/07/29	*/
+/*
+ * Copyright (c) 1982, 1986 Regents of the University of California.
+ * All rights reserved.  The Berkeley software License Agreement
+ * specifies the terms and conditions for redistribution.
+ *
+ *	@(#)fs.h	7.1 (Berkeley) 6/4/86
+ */
 
 /*
  * Each disk drive contains some number of file systems.
@@ -87,8 +93,8 @@
  * MAXCPG is limited only to dimension an array in (struct cg);
  * it can be made larger as long as that structures size remains
  * within the bounds dictated by MINBSIZE.
- * Note that super blocks are always of size MAXBSIZE,
- * and that MAXBSIZE must be >= MINBSIZE.
+ * Note that super blocks are always of size SBSIZE,
+ * and that both SBSIZE and MAXBSIZE must be >= MINBSIZE.
  */
 #define MINBSIZE	4096
 #define	MAXCPG		32	/* maximum fs_cpg */
@@ -162,7 +168,8 @@ struct	fs
 	long	fs_nindir;		/* value of NINDIR */
 	long	fs_inopb;		/* value of INOPB */
 	long	fs_nspf;		/* value of NSPF */
-	long	fs_sparecon[6];		/* reserved for future constants */
+	long	fs_optim;		/* optimization preference, see below */
+	long	fs_sparecon[5];		/* reserved for future constants */
 /* sizes determined by number of cylinder groups and their sizes */
 	daddr_t fs_csaddr;		/* blk addr of cyl grp summary area */
 	long	fs_cssize;		/* size of cyl grp summary area */
@@ -194,6 +201,11 @@ struct	fs
 	u_char	fs_rotbl[1];		/* list of blocks for each rotation */
 /* actually longer */
 };
+/*
+ * Preference for optimization.
+ */
+#define FS_OPTTIME	0	/* minimize allocation time */
+#define FS_OPTSPACE	1	/* minimize disk fragmentation */
 
 /*
  * Convert cylinder group to base address of its global summary info.
@@ -291,11 +303,11 @@ struct	cg {
  * Compute the cylinder and rotational position of a cyl block addr.
  */
 #define blkmap(fs, map, loc) \
-    (((map)[loc / NBBY] >> (loc % NBBY)) & (0xff >> (NBBY - (fs)->fs_frag)))
+    (((map)[(loc) / NBBY] >> ((loc) % NBBY)) & (0xff >> (NBBY - (fs)->fs_frag)))
 #define cbtocylno(fs, bno) \
-	((bno) * NSPF(fs) / (fs)->fs_spc)
+    ((bno) * NSPF(fs) / (fs)->fs_spc)
 #define cbtorpos(fs, bno) \
-	((bno) * NSPF(fs) % (fs)->fs_nsect * NRPOS / (fs)->fs_nsect)
+    ((bno) * NSPF(fs) % (fs)->fs_spc % (fs)->fs_nsect * NRPOS / (fs)->fs_nsect)
 
 /*
  * The following macros optimize certain frequently calculated
@@ -318,6 +330,10 @@ struct	cg {
 	((frags) >> (fs)->fs_fragshift)
 #define blkstofrags(fs, blks)	/* calculates (blks * fs->fs_frag) */ \
 	((blks) << (fs)->fs_fragshift)
+#define fragnum(fs, fsb)	/* calculates (fsb % fs->fs_frag) */ \
+	((fsb) & ((fs)->fs_frag - 1))
+#define blknum(fs, fsb)		/* calculates rounddown(fsb, fs->fs_frag) */ \
+	((fsb) &~ ((fs)->fs_frag - 1))
 
 /*
  * Determine the number of available frags given a

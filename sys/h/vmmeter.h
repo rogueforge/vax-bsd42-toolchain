@@ -1,4 +1,10 @@
-/*	vmmeter.h	6.1	7/29/83	*/
+/*
+ * Copyright (c) 1982, 1986 Regents of the University of California.
+ * All rights reserved.  The Berkeley software License Agreement
+ * specifies the terms and conditions for redistribution.
+ *
+ *	@(#)vmmeter.h	7.1 (Berkeley) 6/4/86
+ */
 
 /*
  * Virtual memory related instrumentation
@@ -10,6 +16,7 @@ struct vmmeter
 	unsigned v_trap;	/* calls to trap */
 	unsigned v_syscall;	/* calls to syscall() */
 	unsigned v_intr;	/* device interrupts */
+	unsigned v_soft;	/* software interrupts */
 	unsigned v_pdma;	/* pseudo-dma interrupts */
 	unsigned v_pswpin;	/* pages swapped in */
 	unsigned v_pswpout;	/* pages swapped out */
@@ -50,15 +57,15 @@ struct vmtotal
 	short	t_pw;		/* jobs in page wait */
 	short	t_sl;		/* jobs sleeping in core */
 	short	t_sw;		/* swapped out runnable/short block jobs */
-	int	t_vm;		/* total virtual memory */
-	int	t_avm;		/* active virtual memory */
-	short	t_rm;		/* total real memory in use */
-	short	t_arm;		/* active real memory */
-	int	t_vmtxt;	/* virtual memory used by text */
-	int	t_avmtxt;	/* active virtual memory used by text */
-	short	t_rmtxt;	/* real memory used by text */
-	short	t_armtxt;	/* active real memory used by text */
-	short	t_free;		/* free memory pages */
+	long	t_vm;		/* total virtual memory */
+	long	t_avm;		/* active virtual memory */
+	long	t_rm;		/* total real memory in use */
+	long	t_arm;		/* active real memory */
+	long	t_vmtxt;	/* virtual memory used by text */
+	long	t_avmtxt;	/* active virtual memory used by text */
+	long	t_rmtxt;	/* real memory used by text */
+	long	t_armtxt;	/* active real memory used by text */
+	long	t_free;		/* free memory pages */
 };
 #ifdef KERNEL
 struct	vmtotal total;

@@ -1,4 +1,10 @@
-/*	if_imphost.h	6.1	83/07/29	*/
+/*
+ * Copyright (c) 1982, 1986 Regents of the University of California.
+ * All rights reserved.  The Berkeley software License Agreement
+ * specifies the terms and conditions for redistribution.
+ *
+ *	@(#)if_imphost.h	7.1 (Berkeley) 6/4/86
+ */
 
 /*
  * Host structure used with IMP's.
@@ -41,7 +47,7 @@ struct host {
  */
 #define	HPMBUF	((MLEN - sizeof(int)) / sizeof(struct host))
 #if vax
-#define	HOSTHASH(a)	((((a).s_addr>>8)+(a).s_net) % HPMBUF)
+#define	HOSTHASH(a)	((((a).s_addr>>24)+(a).s_addr) % HPMBUF)
 #endif
 
 /*

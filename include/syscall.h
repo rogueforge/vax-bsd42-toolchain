@@ -1,4 +1,10 @@
-/*	syscall.h	4.13	83/08/11	*/
+/*
+ * Copyright (c) 1980 Regents of the University of California.
+ * All rights reserved.  The Berkeley software License Agreement
+ * specifies the terms and conditions for redistribution.
+ *
+ *	@(#)syscall.h	5.4 (Berkeley) 4/3/86
+ */
 
 #define	SYS_exit	1
 #define	SYS_fork	2
@@ -65,9 +71,9 @@
 				/* 63 is unused */
 #define	SYS_getpagesize 64
 #define	SYS_mremap	65
-				/* 65 is old: vfork */
-				/* 66 is old: vread */
-				/* 67 is old: vwrite */
+				/* 66 is old: vfork */
+				/* 67 is old: vread */
+				/* 68 is old: vwrite */
 #define	SYS_sbrk	69
 #define	SYS_sstk	70
 #define	SYS_mmap	71
@@ -102,7 +108,7 @@
 #define	SYS_getpriority	100
 #define	SYS_send	101
 #define	SYS_recv	102
-				/* 103 was socketaddr */
+#define	SYS_sigreturn	103
 #define	SYS_bind	104
 #define	SYS_setsockopt	105
 #define	SYS_listen	106
@@ -139,7 +145,7 @@
 #define	SYS_rmdir	137
 #define	SYS_utimes	138
 				/* 139 is unused */
-#define	SYS_revoke	140
+#define	SYS_adjtime	140
 #define	SYS_getpeername	141
 #define	SYS_gethostid	142
 #define	SYS_sethostid	143

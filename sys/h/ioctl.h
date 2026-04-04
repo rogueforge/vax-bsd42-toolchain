@@ -1,18 +1,24 @@
-/*	ioctl.h	6.1	83/07/29	*/
+/*
+ * Copyright (c) 1982, 1986 Regents of the University of California.
+ * All rights reserved.  The Berkeley software License Agreement
+ * specifies the terms and conditions for redistribution.
+ *
+ *	@(#)ioctl.h	7.1 (Berkeley) 6/4/86
+ */
+
 /*
  * Ioctl definitions
  */
 #ifndef	_IOCTL_
 #define	_IOCTL_
 #ifdef KERNEL
-#include "../h/ttychars.h"
-#include "../h/ttydev.h"
+#include "ttychars.h"
+#include "ttydev.h"
 #else
 #include <sys/ttychars.h>
 #include <sys/ttydev.h>
 #endif
 
-#include <sgtty.h>
 struct tchars {
 	char	t_intrc;	/* interrupt */
 	char	t_quitc;	/* quit */
@@ -29,6 +35,48 @@ struct ltchars {
 	char	t_werasc;	/* word erase */
 	char	t_lnextc;	/* literal next character */
 };
+
+/*
+ * Structure for TIOCGETP and TIOCSETP ioctls.
+ */
+
+#ifndef _SGTTYB_
+#define	_SGTTYB_
+struct sgttyb {
+	char	sg_ispeed;		/* input speed */
+	char	sg_ospeed;		/* output speed */
+	char	sg_erase;		/* erase character */
+	char	sg_kill;		/* kill character */
+	short	sg_flags;		/* mode flags */
+};
+#endif
+
+/*
+ * Window/terminal size structure.
+ * This information is stored by the kernel
+ * in order to provide a consistent interface,
+ * but is not used by the kernel.
+ *
+ * Type must be "unsigned short" so that types.h not required.
+ */
+struct winsize {
+	unsigned short	ws_row;			/* rows, in characters */
+	unsigned short	ws_col;			/* columns, in characters */
+	unsigned short	ws_xpixel;		/* horizontal size, pixels */
+	unsigned short	ws_ypixel;		/* vertical size, pixels */
+};
+
+/*
+ * Pun for SUN.
+ */
+struct ttysize {
+	unsigned short	ts_lines;
+	unsigned short	ts_cols;
+	unsigned short	ts_xxx;
+	unsigned short	ts_yyy;
+};
+#define	TIOCGSIZE	TIOCGWINSZ
+#define	TIOCSSIZE	TIOCSWINSZ
 
 #ifndef _IO
 /*
@@ -108,7 +156,7 @@ struct ltchars {
 #define		BSDELAY		0x00008000	/* \b delay */
 #define			BS0	0x00000000
 #define			BS1	0x00008000
-#define 	ALLDELAY	(NLDELAY|TBDELAY|CRDELAY|VTDELAY|BSDELAY)
+#define		ALLDELAY	(NLDELAY|TBDELAY|CRDELAY|VTDELAY|BSDELAY)
 #define		CRTBS		0x00010000	/* do backspacing for crt */
 #define		PRTERA		0x00020000	/* \ ... / erase */
 #define		CRTERA		0x00040000	/* " \b " to wipe out char */
@@ -120,7 +168,7 @@ struct ltchars {
 #define		NOHANG		0x01000000	/* no SIGHUP on carrier drop */
 #define		L001000		0x02000000
 #define		CRTKIL		0x04000000	/* kill line with " \b " */
-#define		L004000		0x08000000
+#define		PASS8		0x08000000
 #define		CTLECH		0x10000000	/* echo control chars as ^X */
 #define		PENDIN		0x20000000	/* tp->t_rawq needs reread */
 #define		DECCTQ		0x40000000	/* only ^Q starts after ^S */
@@ -140,6 +188,7 @@ struct ltchars {
 #define		LFLUSHO		(FLUSHO>>16)
 #define		LNOHANG		(NOHANG>>16)
 #define		LCRTKIL		(CRTKIL>>16)
+#define		LPASS8		(PASS8>>16)
 #define		LCTLECH		(CTLECH>>16)
 #define		LPENDIN		(PENDIN>>16)
 #define		LDECCTQ		(DECCTQ>>16)
@@ -169,13 +218,17 @@ struct ltchars {
 #define	TIOCMBIS	_IOW(t, 108, int)	/* bis modem bits */
 #define	TIOCMBIC	_IOW(t, 107, int)	/* bic modem bits */
 #define	TIOCMGET	_IOR(t, 106, int)	/* get all modem bits */
-#define	TIOCREMOTE	_IO(t, 105)		/* remote input editing */
+#define	TIOCREMOTE	_IOW(t, 105, int)	/* remote input editing */
+#define	TIOCGWINSZ	_IOR(t, 104, struct winsize)	/* get window size */
+#define	TIOCSWINSZ	_IOW(t, 103, struct winsize)	/* set window size */
+#define	TIOCUCNTL	_IOW(t, 102, int)	/* pty: set/clr usr cntl mode */
+#define		UIOCCMD(n)	_IO(u, n)		/* usr cntl op "n" */
 
 #define	OTTYDISC	0		/* old, v7 std tty driver */
 #define	NETLDISC	1		/* line discip for berk net */
 #define	NTTYDISC	2		/* new tty discipline */
-#define	TABLDISC	3		/* hitachi tablet discipline */
-#define	NTABLDISC	4		/* gtco tablet discipline */
+#define	TABLDISC	3		/* tablet discipline */
+#define	SLIPDISC	4		/* serial IP discipline */
 
 #define	FIOCLEX		_IO(f, 1)		/* set exclusive use on fd */
 #define	FIONCLEX	_IO(f, 2)		/* remove exclusive use */
@@ -204,5 +257,16 @@ struct ltchars {
 #define	SIOCGIFDSTADDR	_IOWR(i,15, struct ifreq)	/* get p-p address */
 #define	SIOCSIFFLAGS	_IOW(i, 16, struct ifreq)	/* set ifnet flags */
 #define	SIOCGIFFLAGS	_IOWR(i,17, struct ifreq)	/* get ifnet flags */
+#define	SIOCGIFBRDADDR	_IOWR(i,18, struct ifreq)	/* get broadcast addr */
+#define	SIOCSIFBRDADDR	_IOW(i,19, struct ifreq)	/* set broadcast addr */
 #define	SIOCGIFCONF	_IOWR(i,20, struct ifconf)	/* get ifnet list */
+#define	SIOCGIFNETMASK	_IOWR(i,21, struct ifreq)	/* get net addr mask */
+#define	SIOCSIFNETMASK	_IOW(i,22, struct ifreq)	/* set net addr mask */
+#define	SIOCGIFMETRIC	_IOWR(i,23, struct ifreq)	/* get IF metric */
+#define	SIOCSIFMETRIC	_IOW(i,24, struct ifreq)	/* set IF metric */
+
+#define	SIOCSARP	_IOW(i, 30, struct arpreq)	/* set arp entry */
+#define	SIOCGARP	_IOWR(i,31, struct arpreq)	/* get arp entry */
+#define	SIOCDARP	_IOW(i, 32, struct arpreq)	/* delete arp entry */
+
 #endif

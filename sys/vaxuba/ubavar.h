@@ -1,4 +1,10 @@
-/*	ubavar.h	6.1	83/08/13	*/
+/*
+ * Copyright (c) 1982, 1986 Regents of the University of California.
+ * All rights reserved.  The Berkeley software License Agreement
+ * specifies the terms and conditions for redistribution.
+ *
+ *	@(#)ubavar.h	7.1 (Berkeley) 6/5/86
+ */
 
 /*
  * This file contains definitions related to the kernel structures
@@ -41,12 +47,15 @@ struct	uba_hd {
 	short	uh_bdpwant;		/* someone awaits bdp's */
 	int	uh_bdpfree;		/* free bdp's */
 	int	uh_hangcnt;		/* number of ticks hung */
-	int	uh_zvcnt;		/* number of 0 vectors */
+	int	uh_zvcnt;		/* number of recent 0 vectors */
+	long	uh_zvtime;		/* time over which zvcnt accumulated */
+	int	uh_zvtotal;		/* total number of 0 vectors */
 	int	uh_errcnt;		/* number of errors */
 	int	uh_lastiv;		/* last free interrupt vector */
 	short	uh_users;		/* transient bdp use count */
 	short	uh_xclu;		/* an rk07 is using this uba! */
-#define	UAMSIZ	25
+	int	uh_lastmem;		/* limit of any unibus memory */
+#define	UAMSIZ	100
 	struct	map *uh_map;		/* buffered data path regs free */
 };
 
@@ -131,6 +140,7 @@ struct uba_driver {
 	char	*ud_mname;		/* name of a controller */
 	struct	uba_ctlr **ud_minfo;	/* backpointers to ubminit structs */
 	short	ud_xclu;		/* want exclusive use of bdp's */
+	int	(*ud_ubamem)();		/* see if dedicated memory is present */
 };
 #endif
 
@@ -149,6 +159,7 @@ struct uba_driver {
 #define	UBAI_NMR(i)	((int)((i)>>18)&0x3ff)
 #define	UBAI_MR(i)	((int)((i)>>9)&0x1ff)
 #define	UBAI_BOFF(i)	((int)((i)&0x1ff))
+#define	UBAI_ADDR(i)	((int)((i)&0x3ffff))	/* uba addr (boff+mr) */
 
 #ifndef LOCORE
 #ifdef KERNEL
@@ -183,7 +194,7 @@ extern	int (*UNIvec[])();			/* unibus vec for uba0 */
 extern	int (*UNI1vec[])();			/* unibus vec for uba1 */
 #endif
 
-#if VAX780
+#if defined(VAX780) || defined(VAX8600)
 /*
  * On 780's, we must set the scb vectors for the nexus of the
  * UNIbus adaptors to vector to locore unibus adaptor interrupt dispatchers

@@ -1,4 +1,10 @@
-/*	errno.h	6.1	83/07/29	*/
+/*
+ * Copyright (c) 1982, 1986 Regents of the University of California.
+ * All rights reserved.  The Berkeley software License Agreement
+ * specifies the terms and conditions for redistribution.
+ *
+ *	@(#)errno.h	7.1 (Berkeley) 6/4/86
+ */
 
 /*
  * Error codes
@@ -43,8 +49,10 @@
 
 /* non-blocking and interrupt i/o */
 #define	EWOULDBLOCK	35		/* Operation would block */
+#define	EDEADLK		EWOULDBLOCK	/* ditto */
 #define	EINPROGRESS	36		/* Operation now in progress */
 #define	EALREADY	37		/* Operation already in progress */
+
 /* ipc/network software */
 
 	/* argument errors */

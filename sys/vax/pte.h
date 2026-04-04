@@ -1,4 +1,10 @@
-/*	pte.h	6.1	83/07/29	*/
+/*
+ * Copyright (c) 1982, 1986 Regents of the University of California.
+ * All rights reserved.  The Berkeley software License Agreement
+ * specifies the terms and conditions for redistribution.
+ *
+ *	@(#)pte.h	7.1 (Berkeley) 6/5/86
+ */
 
 /*
  * VAX page table entry
@@ -30,8 +36,8 @@ unsigned int	pg_pfnum:21,
 };
 struct fpte
 {
-unsigned int	pg_blkno:20,		/* file system block number */
-		pg_fileno:5,		/* file mapped from or TEXT or ZERO */
+unsigned int	pg_blkno:24,		/* file system block number */
+		pg_fileno:1,		/* file mapped from or TEXT or ZERO */
 		pg_fod:1,		/* is fill on demand (=1) */
 		:1,
 		pg_prot:4,
@@ -46,8 +52,8 @@ unsigned int	pg_blkno:20,		/* file system block number */
 #define	PG_VREADM	0x00800000
 #define	PG_PFNUM	0x001fffff
 
-#define	PG_FZERO	(NOFILE)
-#define	PG_FTEXT	(NOFILE+1)
+#define	PG_FZERO	0
+#define	PG_FTEXT	1
 #define	PG_FMAX		(PG_FTEXT)
 
 #define	PG_NOACC	0
@@ -65,7 +71,6 @@ unsigned int	pg_blkno:20,		/* file system block number */
 
 #ifndef LOCORE
 #ifdef KERNEL
-struct	pte *vtopte();
 
 /* utilities defined in locore.s */
 extern	struct pte Sysmap[];
@@ -81,5 +86,10 @@ extern	struct pte mmap[];
 extern	struct pte msgbufmap[];
 extern	struct pte camap[];
 extern	struct pte Nexmap[][16];
+extern	struct pte Ioamap[][1];
+#ifdef VAX630
+extern	struct pte Clockmap[];
+extern	struct pte Ka630map[];
+#endif
 #endif
 #endif
