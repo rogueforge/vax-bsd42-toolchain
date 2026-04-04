@@ -1705,7 +1705,12 @@ lookup( name, s) char *name; {
 		if( ++j >= NCHNAM ) break;
 		}
 #else
-	i = (unsigned long)name % SYMTSZ;
+#ifdef vax
+	i = (int)name;
+#else
+	for( p=name; *p != '\0'; ++p )
+		i += *p;
+#endif
 #endif
 	i = i%SYMTSZ;
 	sp = &stab[ii=i];

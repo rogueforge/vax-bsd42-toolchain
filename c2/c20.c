@@ -333,6 +333,40 @@ output()
 	}
 }
 
+#ifdef vax
+char *
+copy(ap)
+char *ap;
+{
+	register char *p, *np;
+	char *onp;
+	register n;
+	int na;
+
+	na = nargs();
+	p = ap;
+	n = 0;
+	if (*p==0)
+		return(0);
+	do
+		n++;
+	while (*p++);
+	if (na>1) {
+		p = (&ap)[1];
+		while (*p++)
+			n++;
+	}
+	onp = np = alloc(n);
+	p = ap;
+	while (*np++ = *p++);
+	if (na>1) {
+		p = (&ap)[1];
+		np--;
+		while (*np++ = *p++);
+	}
+	return(onp);
+}
+#else
 char *
 copy(ap, ap2)
 char *ap;
@@ -364,6 +398,7 @@ char *ap2;
 	}
 	return(onp);
 }
+#endif
 
 #define	OPHS	560
 struct optab *ophash[OPHS];

@@ -4,16 +4,19 @@ static	char sccsid[] = "@(#)cc.c 4.7 7/1/83";
  */
 #include <sys/param.h>
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 #include <ctype.h>
 #include <signal.h>
 #include <sys/dir.h>
+#include <sys/wait.h>
 
-char	*cpp = "/lib/cpp";
-char	*ccom = "/lib/ccom";
-char	*c2 = "/lib/c2";
-char	*as = "/bin/as";
-char	*ld = "/bin/ld";
-char	*crt0 = "/lib/crt0.o";
+char	*cpp;
+char	*ccom;
+char	*c2;
+char	*as;
+char	*ld;
+char	*crt0;
 
 char	tmp0[30];		/* big enough for /tmp/ctm%05.5d */
 char	*tmp1, *tmp2, *tmp3, *tmp4, *tmp5;
@@ -32,6 +35,78 @@ int	nc, nl, np, nxo, na;
 
 #define	cunlink(s)	if (s) unlink(s)
 
+/*
+ * Set tool paths relative to the cc binary location.
+ * If cc is at .../usr/bin/cc, tools are at .../usr/bin/ and .../usr/lib/.
+ */
+static char basedir[1024];
+static char selfpath[1024];
+
+setup_tools(av0)
+	char *av0;
+{
+	char *p, *last;
+
+	/* If argv[0] has no directory, resolve via /proc/self/exe */
+	if (strchr(av0, '/') == 0) {
+		int n = readlink("/proc/self/exe", selfpath, sizeof selfpath - 1);
+		if (n > 0) { selfpath[n] = '\0'; av0 = selfpath; }
+	}
+
+	for (last=0, p=av0; *p; p++)
+		if (*p=='/') last=p;
+	if (last && last-av0 >= 4 &&
+	    last[-3]=='b' && last[-2]=='i' && last[-1]=='n' && last[0]=='/') {
+		int len = last - 3 - av0 - 1;
+		if (len+1 < sizeof basedir) {
+			strncpy(basedir, av0, len+1);
+			basedir[len+1] = '\0';
+		}
+	}
+#ifdef vax
+	if (basedir[0] == '\0') {
+		cpp  = "/lib/cpp";
+		ccom = "/lib/ccom";
+		c2   = "/lib/c2";
+		as   = "/bin/as";
+		ld   = "/bin/ld";
+		crt0 = "/lib/crt0.o";
+		return;
+	}
+#else
+	if (basedir[0] == '\0') {
+		fprintf(stderr, "cc: cannot determine toolchain location\n");
+		exit(1);
+	}
+#endif
+	/*
+	 * Derive tool prefix from our own name.
+	 * If argv[0] is ".../vax-bsd42-cc", prefix is "vax-bsd42-".
+	 * Otherwise use no prefix (tools are just "cpp", "as", etc.)
+	 */
+	{
+		char *dash, *name = last + 1;
+		char prefix[64];
+		prefix[0] = '\0';
+		/* find last '-' — everything up to and including it is the prefix */
+		for (dash=0, p=name; *p; p++)
+			if (*p=='-') dash=p;
+		if (dash) {
+			int plen = dash - name + 1;
+			if (plen < sizeof prefix) {
+				strncpy(prefix, name, plen);
+				prefix[plen] = '\0';
+			}
+		}
+		cpp  = strspl(strspl(basedir, "bin/"), strspl(prefix, "cpp"));
+		ccom = strspl(strspl(basedir, "bin/"), strspl(prefix, "ccom"));
+		c2   = strspl(strspl(basedir, "bin/"), strspl(prefix, "c2"));
+		as   = strspl(strspl(basedir, "bin/"), strspl(prefix, "as"));
+		ld   = strspl(strspl(basedir, "bin/"), strspl(prefix, "ld"));
+		crt0 = strspl(strspl(basedir, "lib/"), "crt0.o");
+	}
+}
+
 main(argc, argv)
 	char **argv;
 {
@@ -39,6 +114,7 @@ main(argc, argv)
 	char *assource;
 	int i, j, c;
 
+	setup_tools(argv[0]);
 	/* ld currently adds upto 5 args; 10 is room to spare */
 	av = (char **)calloc(argc+10, sizeof (char **));
 	clist = (char **)calloc(argc, sizeof (char **));
@@ -72,9 +148,9 @@ main(argc, argv)
 			continue;
 		case 'p':
 			proflag++;
-			crt0 = "/lib/mcrt0.o";
+			crt0 = strspl(basedir, "lib/mcrt0.o");
 			if (argv[i][2] == 'g')
-				crt0 = "/usr/lib/gcrt0.o";
+				crt0 = strspl(basedir, "lib/gcrt0.o");
 			continue;
 		case 'g':
 			if (argv[i][2] == 'o') {
@@ -184,7 +260,7 @@ main(argc, argv)
 			assource = tmp3;
 		if (pflag)
 			tmp4 = setsuf(clist[i], 'i');
-		av[0] = "cpp"; av[1] = clist[i]; av[2] = exflag ? "-" : tmp4;
+		av[0] = cpp; av[1] = clist[i]; av[2] = exflag ? "-" : tmp4;
 		na = 3;
 		for (j = 0; j < np; j++)
 			av[na++] = plist[j];
@@ -199,7 +275,7 @@ main(argc, argv)
 		}
 		if (sflag)
 			assource = tmp3 = setsuf(clist[i], 's');
-		av[0] = "ccom"; av[1] = tmp4; av[2] = oflag?tmp5:tmp3; na = 3;
+		av[0] = ccom; av[1] = tmp4; av[2] = oflag?tmp5:tmp3; na = 3;
 		if (proflag)
 			av[na++] = "-XP";
 		if (gflag) {
@@ -216,7 +292,7 @@ main(argc, argv)
 			continue;
 		}
 		if (oflag) {
-			av[0] = "c2"; av[1] = tmp5; av[2] = tmp3; av[3] = 0;
+			av[0] = c2; av[1] = tmp5; av[2] = tmp3; av[3] = 0;
 			if (callsys(c2, av)) {
 				unlink(tmp3);
 				tmp3 = assource = tmp5;
@@ -227,7 +303,7 @@ main(argc, argv)
 			continue;
 	assemble:
 		cunlink(tmp1); cunlink(tmp2); cunlink(tmp4);
-		av[0] = "as"; av[1] = "-o"; av[2] = setsuf(clist[i], 'o');
+		av[0] = as; av[1] = "-o"; av[2] = setsuf(clist[i], 'o');
 		na = 3;
 		if (Rflag)
 			av[na++] = "-R";
@@ -244,7 +320,7 @@ main(argc, argv)
 nocom:
 	if (cflag==0 && nl!=0) {
 		i = 0;
-		av[0] = "ld"; av[1] = "-X"; av[2] = crt0; na = 3;
+		av[0] = ld; av[1] = "-X"; av[2] = crt0; na = 3;
 		if (outfile) {
 			av[na++] = "-o";
 			av[na++] = outfile;
