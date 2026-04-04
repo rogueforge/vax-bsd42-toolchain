@@ -789,6 +789,7 @@ bicopt(p) register struct node *p; {
 */
 	register char *cp1,*cp2; int r;
 	char src[C2_ASIZE];
+	char lhssiz, sop;
 	if (!bixprep(p,JBCC)) return(p);
 	if (f==0) {/* the BIC isolates low order bits */
 		siz=pos; pos=0;
@@ -806,9 +807,21 @@ bicopt(p) register struct node *p; {
 			}
 			if (p->back->op==CVT || p->back->op==MOVZ) {/* greedy, aren't we? */
 				splitrand(p->back); cp1=regs[RT1]; cp2=regs[RT2];
-				if (equstr(src,cp2) && okio(cp1) && !indexa(cp1)
+				/*
+				 * 'pos', 'siz' known; find out the size of the
+				 * left-hand operand of what the bicl will turn into.
+				 */
+				if (pos==0 && siz==16)
+					lhssiz = WORD;	/* movzwl */
+				else
+					lhssiz = BYTE;	/* movzbl or extzvl */
+				sop = p->back->subop&0xF;
+				if (equstr(src,cp2) && okio(cp1)
+				  && sop != FFLOAT && sop != DFLOAT
+				  && sop != GFLOAT && sop != HFLOAT
+				  && ((!indexa(cp1) && !autoid(cp1)) || lhssiz == sop)
 				  && 0<=(r=isreg(cp2)) && r<NUSE
-				  && bitsize[p->back->subop&0xF]>=(pos+siz)
+				  && bitsize[sop]>=(pos+siz)
 				  && bitsize[p->back->subop>>4]>=(pos+siz)) {/* good CVT */
 					cp1=regs[RT1]; cp2=src; while (*cp2++= *cp1++);
 					delnode(p->back);
@@ -816,8 +829,8 @@ bicopt(p) register struct node *p; {
 			}
 			/* 'pos', 'siz' known; source of field is in 'src' */
 			splitrand(p); /* retrieve destination of BICL */
-			if (siz==8 && pos==0) {
-				p->combop = T(MOVZ,U(BYTE,LONG));
+			if ((siz==8 || siz==16) && pos==0) {
+				p->combop = T(MOVZ,U(lhssiz,LONG));
 				sprintf(line,"%s,%s",src,lastrand);
 			} else {
 				p->combop = T(EXTZV,LONG);
@@ -1361,6 +1374,13 @@ okio(p) register char *p; {/* 0->probable I/O space address; 1->not */
 
 indexa(p) register char *p; {/* 1-> uses [r] addressing mode; 0->doesn't */
 	while (*p) if (*p++=='[') return(1);
+	return(0);
+}
+
+autoid(p) register char *p; {/* 1-> uses autoincrement/autodecrement; 0->doesn't */
+	if (*p == '-' && *(p+1) == '(') return(1);
+	while (*p) p++;
+	if (*--p == '+' && *--p == ')') return(1);
 	return(0);
 }
 
